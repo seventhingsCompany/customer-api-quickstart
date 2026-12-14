@@ -2,6 +2,12 @@
   "name": "seventhings/customer-api-quickstart",
   "type": "project",
   "license": "MIT",
-  "require": {"php": "^8.5", "seventhings/customer-api-php": "1.5.0"},
-  "scripts": {"check": "php -l main.php", "start": "php main.php"}
+  "require": {
+    "php": "^8.5",
+    "seventhings/customer-api-php": "1.5.1"
+  },
+  "scripts": {
+    "check": "php -l main.php",
+    "start": "php main.php"
+  }
 }
