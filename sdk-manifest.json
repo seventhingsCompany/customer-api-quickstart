@@ -1,15 +1,21 @@
 {
   "schemaVersion": 1,
   "sdks": {
-    "typescript": {"repository": "https://github.com/seventhingsCompany/customer-api-typescript.git", "package": "@seventhingscompany/customer-api", "version": "1.5.0", "revision": "7231c42f6a3df3e73f6df4239df7f05166416e56", "runtime": "Node.js 22+", "starter": "starters/typescript"},
-    "python": {"repository": "https://github.com/seventhingsCompany/customer-api-python.git", "package": "seventhings-customer-api", "version": "1.5.0", "revision": "cfea4077616548fba652b7c323897df4c8203585", "runtime": "Python 3.10+", "starter": "starters/python"},
-    "go": {"repository": "https://github.com/seventhingsCompany/customer-api-go.git", "package": "github.com/SeventhingsCompany/customer-api-go", "version": "1.5.1", "revision": "363ab37fed43f03af23029a239ac73c938ee1684", "runtime": "Go 1.25+", "starter": "starters/go"},
-    "php": {"repository": "https://github.com/seventhingsCompany/customer-api-php.git", "package": "seventhings/customer-api-php", "version": "1.5.0", "revision": "cb3ba975942e1dabdfb656a7c2583dc96f4a8104", "runtime": "PHP 8.5+ and Composer 2", "starter": "starters/php"}
+    "typescript": {"repository": "https://github.com/seventhingsCompany/customer-api-typescript.git", "package": "@seventhingscompany/customer-api", "version": "1.6.0", "revision": "62782da28cc2b471c19fbe9e3d3935039cdbf156", "runtime": "Node.js 22+", "starter": "starters/typescript"},
+    "python": {"repository": "https://github.com/seventhingsCompany/customer-api-python.git", "package": "seventhings-customer-api", "version": "1.6.0", "revision": "0bcdfbc45fbe8b5237e834b7d3968f00395f1e52", "runtime": "Python 3.10+", "starter": "starters/python"},
+    "go": {"repository": "https://github.com/seventhingsCompany/customer-api-go.git", "package": "github.com/SeventhingsCompany/customer-api-go", "version": "1.6.0", "revision": "fa27e9b03fabe1c82fcf12b396ac1cfea1836c25", "runtime": "Go 1.25+", "starter": "starters/go"},
+    "php": {"repository": "https://github.com/seventhingsCompany/customer-api-php.git", "package": "seventhings/customer-api-php", "version": "1.6.0", "revision": "119a9cfa21a375d26ebe316949188974ec11a029", "runtime": "PHP 8.5+ and Composer 2", "starter": "starters/php"}
   },
   "reference": {
     "repository": "https://github.com/seventhingsCompany/customer-api-docs.git",
-    "revision": "86387c26a92a2a2203e6981b7e870c634307fec4",
+    "revision": null,
     "path": "src/schemas/customer-api.json",
-    "documentation": "https://api.seventhings.com/"
+    "documentation": "https://api.seventhings.com/",
+    "docsRevision": "ff5d1ee54a543b24e3a8bfb53dcceef642a51ec0",
+    "docsVersion": "v0.17906_61372ea43_20260630",
+    "origin": "local OpenAPI file (api-description/customer-api.json); not yet in the docs repository",
+    "version": "v0.21728_bddd33e23_20261210",
+    "sha256": "0989f593a601d23366fd17091399463db257b25c645149ab69ebf4245e3809c7",
+    "note": "The docs repository spec (docsRevision) is stale at docsVersion; reference/ was generated from the newer local spec instead."
   }
 }

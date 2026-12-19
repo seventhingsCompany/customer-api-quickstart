@@ -14,8 +14,40 @@ ROOT = Path(__file__).resolve().parents[1]
 OBJECT_UUID = "00000000-0000-4000-8000-000000000001"
 FILE_UUID = "00000000-0000-4000-8000-000000000002"
 EXISTING_FILE_UUID = "00000000-0000-4000-8000-000000000003"
+COMMENT_UUID = "00000000-0000-4000-8000-000000000004"
 OBJECTS = [
     {"uuid": f"object-{i}", "custom_label": f"Laptop {i}", "custom_nested": {"active": True}}
+    for i in range(101)
+]
+CATEGORIES = [
+    {"uuid": f"category-{i}", "id": i, "name": f"Category {i}", "position": i} for i in range(101)
+]
+COMMENTS = [
+    {
+        "uuid": f"comment-{i}",
+        "text": f"Comment {i}",
+        "written_at": "2026-12-01T10:00:00+00:00",
+        "author": {"uuid": "user-1", "name": None},
+        "resolution": None,
+    }
+    for i in range(101)
+]
+TASKS = [
+    {
+        "uuid": f"task-{i}",
+        "title": f"Task {i}",
+        "status": "open",
+        "deadline": None,
+        "assignees": [],
+        "author": "user-1",
+        "references": [],
+        "reminders": [],
+        "comment": None,
+        "attachments": [],
+        "created_at": "2026-12-01T10:00:00+00:00",
+        "updated_at": "2026-12-01T10:00:00+00:00",
+        "tags": ["fixture"],
+    }
     for i in range(101)
 ]
 DEFINITIONS = [
@@ -95,7 +127,8 @@ class Fixture(BaseHTTPRequestHandler):
                 )
             if path == "/object/by-barcode/INV%2F001":
                 return self.reply(OBJECTS[0])
-            if path == f"/object/{OBJECT_UUID}/history":
+            if path == f"/object/{OBJECT_UUID}/paged-history":
+                # Paged history reports has_more instead of a total.
                 page = int(query.get("page", [1])[0])
                 size = int(query.get("per_page", [100])[0])
                 return self.reply(
@@ -103,10 +136,29 @@ class Fixture(BaseHTTPRequestHandler):
                         "items": OBJECTS[(page - 1) * size : page * size],
                         "page": page,
                         "per_page": size,
-                        "total": len(OBJECTS),
+                        "has_more": page * size < len(OBJECTS),
                     }
                 )
+            for route, items in (
+                ("/categories", CATEGORIES),
+                (f"/object/{OBJECT_UUID}/comments", COMMENTS),
+                ("/task-management/task-list", TASKS),
+            ):
+                if path == route:
+                    page = int(query.get("page", [1])[0])
+                    size = int(query.get("per_page", [50])[0])
+                    body = {
+                        "items": items[(page - 1) * size : page * size],
+                        "page": page,
+                        "per_page": size,
+                        "total": len(items),
+                    }
+                    if route.endswith("task-list"):
+                        body["sort"] = []  # an empty map arrives as a JSON list
+                    return self.reply(body)
         if self.command == "POST":
+            if path == f"/object/{OBJECT_UUID}/comments":
+                return self.reply({}, 201, {"Location-UUID": COMMENT_UUID})
             if path == "/object":
                 return self.reply({}, 201, {"Location": f"{prefix}/object/{OBJECT_UUID}"})
             if path == "/file" and b"fixture upload" in body and b'name="data"' in body:
@@ -270,7 +322,34 @@ def main():
                 {"field-key": "custom_documents", "file-uuid": EXISTING_FILE_UUID}
             ]
             assert run("history") == OBJECTS
+            assert [r[1] for r in Fixture.requests] == [
+                f"/customer-api/v1/object/{OBJECT_UUID}/paged-history"
+            ] * 2, "History must use the paged endpoint (the unpaged one is deprecated)"
+            assert [r[2]["page"] for r in Fixture.requests] == [["1"], ["2"]]
+            assert [c["uuid"] for c in run("categories")] == [c["uuid"] for c in CATEGORIES]
+            assert [r[2]["page"] for r in Fixture.requests] == [["1"], ["2"]]
+            comments = run("comments")
+            assert [(c["uuid"], c["text"]) for c in comments] == [
+                (c["uuid"], c["text"]) for c in COMMENTS
+            ]
+            assert [r[2]["page"] for r in Fixture.requests] == [["1"], ["2"]]
             assert len(Fixture.requests) == 2
+            tasks = run("tasks")
+            assert [t["uuid"] for t in tasks] == [t["uuid"] for t in TASKS]
+            assert len(Fixture.requests) == 2
+            assert not any("filter" in json.dumps(r[2]) for r in Fixture.requests)
+            tasks = run("tasks", overrides={"SEVENTHINGS_TASK_TAG": "Summer festival"})
+            assert len(tasks) == 101
+            assert all(
+                "tags" in json.dumps(r[2]) and "Summer festival" in json.dumps(r[2])
+                for r in Fixture.requests
+            ), "Tag filter was not sent on every page"
+            assert run("comment", overrides={"SEVENTHINGS_COMMENT_TEXT": "Needs a battery"}) == [
+                {"uuid": COMMENT_UUID}
+            ]
+            assert json.loads(Fixture.requests[-1][3]) == {"text": "Needs a battery"}
+            run("comment", False, {"SEVENTHINGS_COMMENT_TEXT": ""})
+            assert not Fixture.requests, "Wrote a comment without text"
             Fixture.unauthorized = True
             run("export", False, code=1)
             run("lookup", False, code=1)
@@ -280,7 +359,7 @@ def main():
             run("unknown", False)
             assert not Fixture.requests
             print(
-                f"{args.language}: offline contract checks passed (auth, paging, filtering, lookup, writes, uploads, partial results, errors)"
+                f"{args.language}: offline contract checks passed (auth, paging, filtering, lookup, writes, uploads, partial results, history, categories, comments, tasks, errors)"
             )
         finally:
             server.shutdown()

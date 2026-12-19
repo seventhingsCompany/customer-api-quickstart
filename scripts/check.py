@@ -43,7 +43,13 @@ def main():
                 == version
             )
     index = json.loads((ROOT / "reference/endpoints.json").read_text())
-    assert index["revision"] == manifest["reference"]["revision"]
+    reference = manifest["reference"]
+    assert index["revision"] == reference["revision"]
+    if reference["revision"] is None:
+        # Generated from a local spec the docs repository does not contain yet.
+        assert index["info"]["version"] == reference["version"], "Index/manifest version mismatch"
+        assert index["sha256"] == reference["sha256"], "Index/manifest checksum mismatch"
+        assert reference.get("docsRevision") and reference.get("note"), "Record the docs revision"
     assert (
         index["sha256"]
         == hashlib.sha256((ROOT / "reference/customer-api.json").read_bytes()).hexdigest()

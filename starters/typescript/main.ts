@@ -12,8 +12,9 @@ const NOT_FOUND_EXIT = 3;
 
 async function main() {
   const action = process.argv[2] ?? 'hello';
-  if (!['hello', 'export', 'lookup', 'create', 'update', 'attach', 'history'].includes(action)) {
-    throw new Error('Use hello, export, lookup, create, update, attach, or history');
+  const actions = ['hello', 'export', 'lookup', 'create', 'update', 'attach', 'history', 'categories', 'comments', 'comment', 'tasks'];
+  if (!actions.includes(action)) {
+    throw new Error(`Use ${actions.slice(0, -1).join(', ')}, or ${actions.at(-1)}`);
   }
   const instanceUrl = required('SEVENTHINGS_INSTANCE_URL');
   const token = process.env.SEVENTHINGS_TOKEN;
@@ -73,12 +74,39 @@ async function main() {
     }
     case 'history': {
       const uuid = required('SEVENTHINGS_OBJECT_UUID');
+      // Paged history has no total: keep going while the server reports hasMore.
       for (let page = 1; ; page++) {
-        const result = await client.objects.history(uuid, { page, perPage: 100 });
+        const result = await client.objects.pagedHistory(uuid, { page, perPage: 100 });
         for (const item of result.items) output(item);
-        if (result.page * result.perPage >= result.total || !result.items.length) break;
+        if (!result.hasMore || !result.items.length) break;
       }
+      break;
     }
+    case 'categories':
+      for await (const item of paged((page) => client.categories.list({ page, perPage: 100 }))) output(item);
+      break;
+    case 'comments': {
+      const uuid = required('SEVENTHINGS_OBJECT_UUID');
+      for await (const item of paged((page) => client.objects.commentsList(uuid, { page, perPage: 100 }))) output(item);
+      break;
+    }
+    case 'comment':
+      output({ uuid: await client.objects.commentCreate(required('SEVENTHINGS_OBJECT_UUID'), { text: required('SEVENTHINGS_COMMENT_TEXT') }) });
+      break;
+    case 'tasks': {
+      const tag = process.env.SEVENTHINGS_TASK_TAG;
+      const filters = tag ? [Filter.in('tags', tag)] : undefined;
+      for await (const item of paged((page) => client.tasks.listPaged({ page, perPage: 100, filters }))) output(item);
+    }
+  }
+}
+
+/** Yield the items of a page/perPage/total endpoint until the reported total is reached. */
+async function* paged<T>(fetch: (page: number) => Promise<{ items: T[]; page: number; perPage: number; total: number }>) {
+  for (let page = 1; ; page++) {
+    const result = await fetch(page);
+    yield* result.items;
+    if (result.page * result.perPage >= result.total || !result.items.length) return;
   }
 }
 main().catch((error: unknown) => {

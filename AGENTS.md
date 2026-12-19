@@ -12,7 +12,7 @@
 ## Context routing
 
 - Language selection: `README.md` → "Choose your SDK"
-- API concepts and pagination: `context/api-concepts.md`
+- API concepts, pagination, tags, comments, deprecations, and observed live-server behavior: `context/api-concepts.md`
 - Authentication and configuration: `context/authentication.md`
 - Instance-specific fields: `context/dynamic-fields.md`
 - Errors and setup problems: `context/troubleshooting.md`
@@ -23,12 +23,14 @@
 
 - Use SDK methods rather than recreating HTTP clients.
 - Fetch field definitions; example field names are not a universal schema. Required-field helpers check presence, not value validity.
-- Use SDK iterators for full object exports. A `list` call returns only one page. History uses explicit page metadata.
+- Use SDK iterators for full object exports. A `list` call returns only one page. Categories, comments, and the task list return `total` page metadata; object history returns `has_more` and no total. Loop until the metadata says the last page was read.
+- Prefer the paged endpoints over their deprecated predecessors: object paged history (not `history`), the task list (not `tasks`), and the user list (not `users`). The deprecated calls still work; do not use them in new code.
 - Preserve unknown/custom fields in exported JSON. Do not infer business meaning from missing values.
 - Pass raw barcodes to the SDK. Do not URL-encode them first.
 - Keep configuration in environment variables. Do not include credentials in code, output, or committed examples.
 - Inspect attachment response status and body; HTTP 207 is a partial result, not complete success. Avoid blindly repeating uploads or creates after ambiguous failures.
 - Put machine-readable data on stdout and errors on stderr. Preserve nonzero exit codes.
+- Tags on tasks and rental cases: omit `tags` on update to keep the stored tags; send an empty list to clear them. Never send `null`.
 - Use `hello` for live verification; use write recipes when the user's task calls for writes.
 
 ## Sources of truth

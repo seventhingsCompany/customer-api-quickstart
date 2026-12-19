@@ -4,20 +4,12 @@
     {
       "url": "https://your-instance.seventhings.com",
       "description": "update link with your instance name"
-    },
-    {
-      "url": "/",
-      "description": "relative links"
-    },
-    {
-      "url": "https://itexia.localhost",
-      "description": "local development server"
     }
   ],
   "info": {
-    "version": "v0.17906_61372ea43_20260630",
+    "version": "v0.21728_bddd33e23_20261210",
     "title": "seventhings customer API",
-    "description": "## Web API for seventhings instance, the fixed asset manager for successful companies.\nWith the seventhings asset tracking manager you digitize your internal process in no time\nand boost creativity and structure.\n## Client tasks\n### time management\nAll timestamps are delivered in UTC and displayed in Y-m-d H:i:s format.\nThe conversion to the local time zone is done on the client side.\n### translations\nAll textual content is also returned in a neutral form,\nso that translations are only done on the client side.\n",
+    "description": "## Web API for seventhings instance, the fixed asset manager for successful companies.\nWith the seventhings asset tracking manager you digitize your internal process in no time\nand boost creativity and structure.\n## Client tasks\n### time management\nAll timestamps are delivered in UTC. Fields declared as date-time carry the offset\nexplicitly (2022-04-01T12:00:00+00:00), every other timestamp is delivered as\n2022-04-01 12:00:00.\nThe conversion to the local time zone is done on the client side.\n### translations\nAll textual content is also returned in a neutral form,\nso that translations are only done on the client side.\n### versioning\nThe version is part of every path (/customer-api/v1/...). Within a version, changes\nare additive only: new routes, new optional parameters and new fields in a response\nmay appear with any release, so a client ignores fields it does not know.\nRemoving or renaming a route or a field, making a parameter mandatory or changing\nthe meaning of a value is a breaking change. Breaking changes are collected and\nreleased under the next version number.\n",
     "contact": {
       "url": "https://www.seventhings.com/",
       "email": "support@seventhings.com"
@@ -34,7 +26,7 @@
     },
     {
       "name": "auth",
-      "description": "Login and authentication of the API."
+      "description": "Login and authentication of the API.\n\n### Sign-in for external applications (OAuth 2.1 authorization code with PKCE)\nAn application that signs users in on their behalf does not collect passwords. It is\nprovisioned on the instance as a public client with a fixed list of callback URIs and\nreceives a `client_id`; there is no client secret. The flow:\n\n1. Create a PKCE pair: a random `code_verifier` and its `code_challenge`\n   (`BASE64URL(SHA256(code_verifier))`, method `S256`; `plain` is rejected).\n2. Send the user to `GET /authorize` with `response_type=code`, your `client_id`,\n   one of your registered `redirect_uri`s (matched character by character, https only),\n   `scope=customer-api`, a `state` of your own and the `code_challenge` with\n   `code_challenge_method=S256`. The user signs in there with the credentials of the\n   instance or with its single sign-on. If your application is served under the address of the\n   instance and the user is already signed in to its web app in the same browser, the user only\n   confirms once per application to continue with that account and is signed in without being\n   asked from then on. Served from another address, the browser usually does not share that\n   sign-in and the user signs in as described. Discovery:\n   `GET /.well-known/oauth-authorization-server`.\n3. The instance redirects to your callback with `code` and your `state`.\n4. Exchange the code at `POST /customer-api/v1/auth_token` with\n   `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id` and `code_verifier`.\n   The answer carries an access token and a refresh token; renew with `grant_type=refresh_token`.\n\nEvery call with that token is limited to what the signed-in user may do and to the features\nof the instance. The application is approved for the `customer-api` scope only. To get an\napplication provisioned, [contact support](https://support.seventhings.com/kb-tickets/new)\nwith its name and its https callback URIs.\n"
     },
     {
       "name": "objects",
@@ -57,6 +49,10 @@
       "description": "Handle person with the API."
     },
     {
+      "name": "catalog items",
+      "description": "Handle the entries of the product catalog with the API."
+    },
+    {
       "name": "files",
       "description": "Handle files with the API."
     },
@@ -75,6 +71,10 @@
     {
       "name": "rental management",
       "description": "Handle rental cases with the API."
+    },
+    {
+      "name": "pdf-template",
+      "description": "Create pdf documents from the templates of the instance."
     }
   ],
   "paths": {
@@ -85,6 +85,7 @@
         ],
         "summary": "Ping the API",
         "description": "Default Message that API exists here, no login required.",
+        "operationId": "pingApi",
         "security": [],
         "responses": {
           "200": {
@@ -119,6 +120,7 @@
           "auth"
         ],
         "summary": "Obtain an access token",
+        "operationId": "postAuthToken",
         "security": [],
         "requestBody": {
           "required": true,
@@ -183,6 +185,7 @@
         ],
         "summary": "Revoke auth tokens",
         "description": "Revokes all auth tokens (refresh and access tokens) for user (identified by bearer token)",
+        "operationId": "deleteAuthTokens",
         "security": [
           {
             "bearerAuth": []
@@ -191,6 +194,12 @@
         "responses": {
           "204": {
             "description": "Auth tokens were revoked"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
           }
         }
       }
@@ -215,7 +224,6 @@
           "objects"
         ],
         "summary": "Get all objects.",
-        "description": "Get all objects.",
         "operationId": "getAssetTrackingObjects",
         "security": [
           {
@@ -228,9 +236,23 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AssetTrackingFieldsWithValues"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AssetTrackingFieldsWithValues"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
                   }
                 }
               }
@@ -271,7 +293,6 @@
           "objects"
         ],
         "summary": "Get count of all objects.",
-        "description": "Get count of all objects.",
         "operationId": "getAssetTrackingObjectsCount",
         "security": [
           {
@@ -324,7 +345,6 @@
           "objects"
         ],
         "summary": "Create a new object.",
-        "description": "Create a new object.",
         "operationId": "postAssetTrackingObject",
         "security": [
           {
@@ -400,7 +420,6 @@
           "objects"
         ],
         "summary": "Get a single object.",
-        "description": "Get a single object.",
         "operationId": "getAssetTrackingObject",
         "security": [
           {
@@ -446,7 +465,6 @@
           "objects"
         ],
         "summary": "Update a single object.",
-        "description": "Update a single object.",
         "operationId": "patchAssetTrackingObject",
         "security": [
           {
@@ -499,7 +517,6 @@
           "objects"
         ],
         "summary": "Finally delete a single object.",
-        "description": "Finally delete a single object.",
         "operationId": "finalkyDeleteAssetTrackingObject",
         "security": [
           {
@@ -528,6 +545,483 @@
         }
       }
     },
+    "/customer-api/v1/object/by-barcode/{barcode}": {
+      "parameters": [
+        {
+          "name": "barcode",
+          "in": "path",
+          "description": "The scancode of the object, url encoded.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "example": "10001"
+          },
+          "required": true
+        }
+      ],
+      "get": {
+        "tags": [
+          "objects"
+        ],
+        "summary": "Get a single object by its scancode.",
+        "description": "A scancode belongs to exactly one object, archived objects included.",
+        "operationId": "getAssetTrackingObjectByBarcode",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetTrackingFieldsWithValues"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/object/{objectUuid}/history": {
+      "parameters": [
+        {
+          "name": "objectUuid",
+          "in": "path",
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "required": true
+        },
+        {
+          "$ref": "#/components/parameters/PaginationPage"
+        },
+        {
+          "$ref": "#/components/parameters/HistoryPaginationPerPage"
+        }
+      ],
+      "get": {
+        "tags": [
+          "objects"
+        ],
+        "summary": "Get the history of an object.",
+        "description": "Deprecated: use `GET /customer-api/v1/object/{objectUuid}/paged-history`. This route reads the complete history of the object for every page and will be removed with the next version of the Customer API.\n\nGet the recorded changes of a single object, newest change first. Objects without any recorded change return an empty page.\n",
+        "operationId": "getAssetTrackingObjectHistory",
+        "deprecated": true,
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ObjectHistoryEntry"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/object/{objectUuid}/paged-history": {
+      "parameters": [
+        {
+          "name": "objectUuid",
+          "in": "path",
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "required": true
+        },
+        {
+          "$ref": "#/components/parameters/PaginationPage"
+        },
+        {
+          "$ref": "#/components/parameters/HistoryPaginationPerPage"
+        }
+      ],
+      "get": {
+        "tags": [
+          "objects"
+        ],
+        "summary": "Get one page of the history of an object.",
+        "description": "Get the recorded changes of a single object, newest change first, one page at a time. The entries are the same as in `GET /customer-api/v1/object/{objectUuid}/history`.\n\nThe page carries no `total`. A change is left out when none of its fields still exists and is visible to the role of the caller, or when no value differs, and the page reads only as many changes as it needs, so the number of entries over all pages is not known. `has_more` is true when at least one more entry follows the page; request the next page until it is false. A page beyond the end returns no `items` and `has_more` false. Objects without any recorded change return an empty page.\n\nEvery page reads the history from the newest change down to its own end, so a deeper page takes longer. Pages are counted from the newest change: a change recorded while you page moves the older entries back by one, and the next page then repeats the last entry of the previous one.\n",
+        "operationId": "getAssetTrackingObjectPagedHistory",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "per_page",
+                    "has_more"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ObjectHistoryEntry"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "description": "The page that was returned."
+                    },
+                    "per_page": {
+                      "type": "integer",
+                      "description": "The applied page size."
+                    },
+                    "has_more": {
+                      "type": "boolean",
+                      "description": "Whether at least one more entry follows this page."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/object/{objectUuid}/comments": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ObjectCommentObjectUuid"
+        }
+      ],
+      "get": {
+        "tags": [
+          "objects"
+        ],
+        "summary": "Get the comments on an object.",
+        "description": "Get the comments on the object page by page, in the order the user chose in the profile: the newest first unless the user chose the oldest first. Requires the right to see objects. An object that is finally deleted or that the user may not see answers with 404, the same as an unknown one.\n",
+        "operationId": "getAssetTrackingObjectComments",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PaginationPage"
+          },
+          {
+            "$ref": "#/components/parameters/PaginationPerPage"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ObjectComment"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "example": 1
+                    },
+                    "per_page": {
+                      "type": "integer",
+                      "example": 50
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "The number of all comments on the object, not only those on this page.",
+                      "example": 3
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "per_page",
+                    "total"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "objects"
+        ],
+        "summary": "Write a comment on an object.",
+        "description": "Write a comment on the object in the name of the signed-in user. An archived object takes comments as well. Requires the right to write comments. An object that is finally deleted or that the user may not see answers with 404, the same as an unknown one.\n",
+        "operationId": "postAssetTrackingObjectComment",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObjectCommentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "success",
+            "headers": {
+              "Location-UUID": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "The UUID of the new comment."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/object/{objectUuid}/comments/{commentUuid}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ObjectCommentObjectUuid"
+        },
+        {
+          "$ref": "#/components/parameters/ObjectCommentUuid"
+        }
+      ],
+      "delete": {
+        "tags": [
+          "objects"
+        ],
+        "summary": "Delete a comment on an object.",
+        "description": "Delete the comment together with its text. Its author may always do so; anyone else needs the right to delete the comments of others. Requires the right to see objects. A comment that does not belong to the object answers with 404.\n",
+        "operationId": "deleteAssetTrackingObjectComment",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "success"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/object/{objectUuid}/comments/{commentUuid}/resolution": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ObjectCommentObjectUuid"
+        },
+        {
+          "$ref": "#/components/parameters/ObjectCommentUuid"
+        }
+      ],
+      "put": {
+        "tags": [
+          "objects"
+        ],
+        "summary": "Mark a comment as resolved.",
+        "description": "Mark the comment as resolved by the signed-in user. A comment that is resolved already keeps who resolved it and when. Requires the right to write comments.\n",
+        "operationId": "putAssetTrackingObjectCommentResolution",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "success"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "objects"
+        ],
+        "summary": "Reopen a resolved comment.",
+        "description": "Take the resolution back, so that the comment is open again. An open comment stays as it is. Requires the right to write comments.\n",
+        "operationId": "deleteAssetTrackingObjectCommentResolution",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "success"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/customer-api/v1/object/{objectUuid}/archive": {
       "parameters": [
         {
@@ -544,7 +1038,6 @@
           "objects"
         ],
         "summary": "Archive a single object.",
-        "description": "Archive a single object.",
         "operationId": "archiveAssetTrackingObject",
         "security": [
           {
@@ -589,7 +1082,6 @@
           "objects"
         ],
         "summary": "Unarchive a single object.",
-        "description": "Unarchive a single object.",
         "operationId": "unarchiveAssetTrackingObject",
         "security": [
           {
@@ -626,7 +1118,8 @@
           "schema": {
             "$ref": "#/components/schemas/Uuid"
           },
-          "required": true
+          "required": true,
+          "example": "e8907bf9-90b3-4ea4-998c-242fab57d6a7"
         }
       ],
       "post": {
@@ -658,7 +1151,13 @@
                       "$ref": "#/components/schemas/Uuid"
                     }
                   }
-                }
+                },
+                "example": [
+                  {
+                    "field-key": "documents",
+                    "file-uuid": "9091afea-81ee-4003-ac76-2ac11e3ddc3f"
+                  }
+                ]
               }
             }
           }
@@ -702,7 +1201,8 @@
           "schema": {
             "$ref": "#/components/schemas/Uuid"
           },
-          "required": true
+          "required": true,
+          "example": "e8907bf9-90b3-4ea4-998c-242fab57d6a7"
         }
       ],
       "post": {
@@ -734,7 +1234,13 @@
                       "$ref": "#/components/schemas/Uuid"
                     }
                   }
-                }
+                },
+                "example": [
+                  {
+                    "field-key": "documents",
+                    "file-uuid": "9091afea-81ee-4003-ac76-2ac11e3ddc3f"
+                  }
+                ]
               }
             }
           }
@@ -784,7 +1290,6 @@
           "rooms"
         ],
         "summary": "Get all rooms.",
-        "description": "Get all rooms.",
         "operationId": "getAssetTrackingRooms",
         "security": [
           {
@@ -797,9 +1302,23 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AssetTrackingFieldsWithValues"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AssetTrackingFieldsWithValues"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
                   }
                 }
               }
@@ -837,7 +1356,6 @@
           "rooms"
         ],
         "summary": "Get count of all rooms.",
-        "description": "Get count of all rooms.",
         "operationId": "getAssetTrackingRoomsCount",
         "security": [
           {
@@ -890,7 +1408,6 @@
           "rooms"
         ],
         "summary": "Create a new room.",
-        "description": "Create a new room.",
         "operationId": "postAssetTrackingRoom",
         "security": [
           {
@@ -962,7 +1479,6 @@
           "rooms"
         ],
         "summary": "Get room.",
-        "description": "Get room.",
         "operationId": "getAssetTrackingRoom",
         "security": [
           {
@@ -1005,7 +1521,6 @@
           "rooms"
         ],
         "summary": "Update room.",
-        "description": "Update room.",
         "operationId": "putAssetTrackingRoom",
         "security": [
           {
@@ -1055,7 +1570,6 @@
           "rooms"
         ],
         "summary": "Delete room.",
-        "description": "Delete room.",
         "operationId": "deleteAssetTrackingRoom",
         "security": [
           {
@@ -1065,6 +1579,81 @@
         "responses": {
           "204": {
             "description": "success"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/room/{roomUuid}/history": {
+      "parameters": [
+        {
+          "name": "roomUuid",
+          "in": "path",
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "required": true
+        },
+        {
+          "$ref": "#/components/parameters/PaginationPage"
+        },
+        {
+          "$ref": "#/components/parameters/HistoryPaginationPerPage"
+        }
+      ],
+      "get": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Get the history of a room.",
+        "description": "Get the recorded changes of a single room, newest change first. Rooms without any recorded change return an empty page.",
+        "operationId": "getAssetTrackingRoomHistory",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RoomHistoryEntry"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
@@ -1095,7 +1684,6 @@
           "locations"
         ],
         "summary": "Get all locations.",
-        "description": "Get all locations.",
         "operationId": "getAssetTrackingLocations",
         "security": [
           {
@@ -1108,9 +1696,23 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AssetTrackingFieldsWithValues"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AssetTrackingFieldsWithValues"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
                   }
                 }
               }
@@ -1148,7 +1750,6 @@
           "locations"
         ],
         "summary": "Get count of all locations.",
-        "description": "Get count of all locations.",
         "operationId": "getAssetTrackingLocationsCount",
         "security": [
           {
@@ -1201,7 +1802,6 @@
           "locations"
         ],
         "summary": "Create a new location.",
-        "description": "Create a new location.",
         "operationId": "postAssetTrackingLocation",
         "security": [
           {
@@ -1273,7 +1873,6 @@
           "locations"
         ],
         "summary": "Get location.",
-        "description": "Get location.",
         "operationId": "getAssetTrackingLocation",
         "security": [
           {
@@ -1316,7 +1915,6 @@
           "locations"
         ],
         "summary": "Update location.",
-        "description": "Update location.",
         "operationId": "putAssetTrackingLocation",
         "security": [
           {
@@ -1366,7 +1964,6 @@
           "locations"
         ],
         "summary": "Delete location.",
-        "description": "Delete location.",
         "operationId": "deleteAssetTrackingLocation",
         "security": [
           {
@@ -1376,6 +1973,81 @@
         "responses": {
           "204": {
             "description": "success"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/location/{locationUuid}/history": {
+      "parameters": [
+        {
+          "name": "locationUuid",
+          "in": "path",
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "required": true
+        },
+        {
+          "$ref": "#/components/parameters/PaginationPage"
+        },
+        {
+          "$ref": "#/components/parameters/HistoryPaginationPerPage"
+        }
+      ],
+      "get": {
+        "tags": [
+          "locations"
+        ],
+        "summary": "Get the history of a location.",
+        "description": "Get the recorded changes of a single location, newest change first. Locations without any recorded change return an empty page.",
+        "operationId": "getAssetTrackingLocationHistory",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LocationHistoryEntry"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
@@ -1460,7 +2132,8 @@
           "user"
         ],
         "summary": "Get user list.",
-        "description": "Get the information about the users.",
+        "description": "Deprecated: use `GET /customer-api/v1/user-list`. This route will be removed with the next version\nof the Customer API.\n\nGet the information about the users.\n",
+        "deprecated": true,
         "operationId": "getUserList",
         "responses": {
           "200": {
@@ -1515,6 +2188,163 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/user-list": {
+      "get": {
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "example": 1
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "description": "Number of items per page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50,
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "example": 50
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "description": "Sort by",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "email",
+                "firstname",
+                "lastname"
+              ],
+              "default": "id"
+            },
+            "example": "id"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Sort order direction",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "ASC",
+                "desc",
+                "DESC"
+              ],
+              "default": "asc"
+            },
+            "example": "asc"
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "style": "deepObject",
+            "description": "Narrows the list by `firstname`, `lastname`, `display_name` or `email`, with the operators of the\nobject filter, e.g. `filter[lastname][like][]=Miller`. `display_name` holds the full name and\nthe e-mail address as the list shows it. Any other field is refused with 400.\n",
+            "schema": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        ],
+        "tags": [
+          "user"
+        ],
+        "summary": "Get a page of users.",
+        "description": "Get the information about the users, page by page; `total` counts the users the filter keeps.",
+        "operationId": "getUserListWithFilters",
+        "responses": {
+          "200": {
+            "description": "One page of users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/User"
+                      },
+                      "minItems": 0,
+                      "maxItems": 1000
+                    },
+                    "page": {
+                      "type": "integer",
+                      "format": "int32",
+                      "default": 1,
+                      "minimum": 1,
+                      "maximum": 10000
+                    },
+                    "per_page": {
+                      "type": "integer",
+                      "format": "int32",
+                      "default": 50,
+                      "minimum": 1,
+                      "maximum": 1000
+                    },
+                    "sort_by": {
+                      "type": "string",
+                      "enum": [
+                        "id",
+                        "email",
+                        "firstname",
+                        "lastname"
+                      ],
+                      "default": "id"
+                    },
+                    "order": {
+                      "type": "string",
+                      "enum": [
+                        "asc",
+                        "desc"
+                      ],
+                      "default": "asc"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
@@ -1610,6 +2440,104 @@
         }
       }
     },
+    "/customer-api/v1/report-template": {
+      "get": {
+        "tags": [
+          "pdf-template"
+        ],
+        "summary": "List the pdf templates.",
+        "description": "Returns every pdf template of the instance with the uuid needed to create a document.",
+        "operationId": "listReportTemplates",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pdf templates of the instance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportTemplate"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/report": {
+      "post": {
+        "tags": [
+          "pdf-template"
+        ],
+        "summary": "Create a pdf document from a template.",
+        "description": "Renders the given objects into the given pdf template and answers with the pdf itself. The document is not stored, every call creates it anew.",
+        "operationId": "createReport",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The created pdf document",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/customer-api/v1/persons": {
       "get": {
         "parameters": [
@@ -1669,13 +2597,26 @@
               "default": "asc"
             },
             "example": "asc"
+          },
+          {
+            "$ref": "#/components/parameters/Filter"
+          },
+          {
+            "name": "quick_search",
+            "in": "query",
+            "description": "Searches the persons for the given text across their name and e-mail fields, e.g. a first and a\nlast name together. When given, it takes the place of `filter`.\n",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Max Miller"
           }
         ],
         "tags": [
           "person"
         ],
         "summary": "Get person list.",
-        "description": "Get the information about the persons.",
+        "description": "Get the information about the persons. `filter` narrows the list by the fields of the person template,\ne.g. `filter[last_name][like][]=Miller` or `filter[email][eq]=user@example.com`. A field the\ntemplate does not know is refused with 400.\n",
         "operationId": "getPersonList",
         "responses": {
           "200": {
@@ -1727,6 +2668,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
           },
@@ -1745,7 +2689,6 @@
           "person"
         ],
         "summary": "Create a new person.",
-        "description": "Create a new person.",
         "operationId": "createAssetTrackingPerson",
         "security": [
           {
@@ -1846,7 +2789,6 @@
           "person"
         ],
         "summary": "Update person.",
-        "description": "Update person.",
         "operationId": "putAssetTrackingPerson",
         "security": [
           {
@@ -1889,7 +2831,6 @@
           "person"
         ],
         "summary": "Delete person.",
-        "description": "Delete person.",
         "operationId": "deleteAssetTrackingPerson",
         "security": [
           {
@@ -1899,6 +2840,84 @@
         "responses": {
           "204": {
             "description": "success"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/person/{personUuid}/history": {
+      "parameters": [
+        {
+          "name": "personUuid",
+          "in": "path",
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "required": true
+        },
+        {
+          "$ref": "#/components/parameters/PaginationPage"
+        },
+        {
+          "$ref": "#/components/parameters/HistoryPaginationPerPage"
+        }
+      ],
+      "get": {
+        "tags": [
+          "person"
+        ],
+        "summary": "Get the history of a person.",
+        "description": "Get the recorded changes of a single person, newest change first. Persons without any recorded change return an empty page.",
+        "operationId": "getAssetTrackingPersonHistory",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PersonHistoryEntry"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
@@ -1921,7 +2940,6 @@
           "person"
         ],
         "summary": "Count all persons.",
-        "description": "Count all persons.",
         "operationId": "getAssetTrackingPersonsCount",
         "security": [
           {
@@ -2000,6 +3018,9 @@
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
           }
@@ -2012,7 +3033,6 @@
           "person"
         ],
         "summary": "Create a new user from person.",
-        "description": "Create a new user from person.",
         "operationId": "createUserFromAssetTrackingPerson",
         "security": [
           {
@@ -2067,6 +3087,272 @@
         }
       }
     },
+    "/customer-api/v1/catalog-items": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PaginationPage"
+          },
+          {
+            "$ref": "#/components/parameters/PaginationPerPage"
+          },
+          {
+            "$ref": "#/components/parameters/Filter"
+          },
+          {
+            "$ref": "#/components/parameters/Sorting"
+          }
+        ],
+        "tags": [
+          "catalog items"
+        ],
+        "summary": "Get all catalog items.",
+        "description": "Get the entries of the product catalog. Requires the product catalog feature and the right\nto see the catalog.\n",
+        "operationId": "getAssetTrackingCatalogItems",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CatalogItem"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "sort": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Map of sorted field key to direction."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/catalog-item": {
+      "post": {
+        "tags": [
+          "catalog items"
+        ],
+        "summary": "Create a catalog item.",
+        "description": "Create an entry of the product catalog. Requires the product catalog feature and the right to\ncreate catalog items.\n",
+        "operationId": "createAssetTrackingCatalogItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCatalogItem"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "success",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The URL of the newly created catalog item."
+              },
+              "Location-UUID": {
+                "schema": {
+                  "type": "uuid"
+                },
+                "description": "The UUID of the newly created catalog item."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/catalog-item/{catalogItemUuid}": {
+      "parameters": [
+        {
+          "name": "catalogItemUuid",
+          "in": "path",
+          "schema": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "required": true
+        }
+      ],
+      "get": {
+        "tags": [
+          "catalog items"
+        ],
+        "summary": "Get a catalog item.",
+        "operationId": "getAssetTrackingCatalogItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "catalog items"
+        ],
+        "summary": "Update a catalog item.",
+        "description": "Replace the field values of a catalog item. Send the complete state: a field that is missing\nin the request is emptied. The fields `id`, `created_at`, `updated_at` and\n`updated_by_user_id` are maintained by the server and values sent for them are ignored, so the\n`fields` of a catalog item read before may be sent back unchanged. Objects created from the catalog item\nstay untouched. Requires the product catalog\nfeature and the right to update catalog items.\n",
+        "operationId": "putAssetTrackingCatalogItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCatalogItem"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "success"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "catalog items"
+        ],
+        "summary": "Delete a catalog item.",
+        "description": "Delete a catalog item. Objects created from it stay intact. Requires the product catalog\nfeature and the right to delete catalog items.\n",
+        "operationId": "deleteAssetTrackingCatalogItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "success"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/customer-api/v1/task-management/tasks": {
       "get": {
         "parameters": [
@@ -2093,7 +3379,8 @@
           "task management"
         ],
         "summary": "Get a list of Tasks",
-        "description": "Get a list of Tasks.",
+        "description": "Deprecated: use `GET /customer-api/v1/task-management/task-list`. This route will be removed with the\nnext version of the Customer API.\n\nGet a list of Tasks.\n",
+        "deprecated": true,
         "operationId": "getTasks",
         "responses": {
           "200": {
@@ -2110,6 +3397,100 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/task-management/task-list": {
+      "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PaginationPage"
+          },
+          {
+            "$ref": "#/components/parameters/PaginationPerPage"
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "style": "deepObject",
+            "description": "Narrows the list with the operators of the object filter, e.g. `filter[title][like][]=printer`\nor `filter[status][eq]=open`. Supported fields: `uuid`,\n`status`, `deadline`, `author`, `assignees`, `reference_type`, `title`, `slug`, `comment`,\n`created_at` and `tags`. Any other field is refused with 400.\n\n`filter[tags][in][]=Summer festival` keeps the tasks that carry all given tags, regardless of\nupper and lower case; tags allow no other operator.\n",
+            "schema": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "style": "deepObject",
+            "description": "Sorts the list by one of the supported filter fields, e.g. `sort[deadline]=asc`.\n",
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "enum": [
+                  "asc",
+                  "desc"
+                ]
+              }
+            }
+          }
+        ],
+        "tags": [
+          "task management"
+        ],
+        "summary": "Get a page of Tasks",
+        "description": "Get the tasks the caller may see, page by page. `total` counts the tasks the filter keeps.\n",
+        "operationId": "getTaskList",
+        "responses": {
+          "200": {
+            "description": "One page of Task entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Task"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "sort": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "description": "Map of sorted field name to direction."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
@@ -2335,12 +3716,89 @@
         }
       }
     },
+    "/customer-api/v1/task-management/task/{taskUuid}/history": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "taskUuid",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "$ref": "#/components/parameters/PaginationPage"
+        },
+        {
+          "$ref": "#/components/parameters/HistoryPaginationPerPage"
+        }
+      ],
+      "get": {
+        "tags": [
+          "task management"
+        ],
+        "summary": "Get the history of a Task",
+        "description": "Get the recorded changes of a single task, newest change first. Tasks without any recorded change return an empty page.",
+        "operationId": "getTaskHistory",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TaskHistoryEntry"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/customer-api/v1/rental-management/rental-cases": {
       "get": {
         "tags": [
           "rental management"
         ],
         "summary": "Get all Rental Cases",
+        "description": "`filter[tags][in][]=Summer festival` keeps the rental cases that carry all given tags, regardless of\nupper and lower case; tags allow no other operator.\n\nSorting by `status` follows the rental workflow instead of the alphabet: `requested`, `rejected`,\n`confirmed`, `pickup_overdue`, `borrowed`, `return_overdue`, `completed`.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/Filter"
@@ -2355,7 +3813,6 @@
             "$ref": "#/components/parameters/Sorting"
           }
         ],
-        "description": "Get all Rental Cases",
         "operationId": "getRentalCases",
         "responses": {
           "200": {
@@ -2363,9 +3820,23 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RentalCase"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RentalCase"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
                   },
                   "minItems": 0,
                   "maxItems": 10000
@@ -2394,7 +3865,7 @@
           "rental management"
         ],
         "summary": "Create a new Rental Case",
-        "description": "Create a new Rental Case.",
+        "description": "Create a new Rental Case.\n\nObjects that are marked as not reservable are left out of the rental case and listed in\n`skipped_object_uuids`. If none of the given objects is reservable, no rental case is created and\nthe answer is 400. Every object is reservable unless it was marked otherwise; the object shows this\nin the field `rental_management_reservable`.\n",
         "operationId": "createRentalCase",
         "requestBody": {
           "description": "Rental Case to be created",
@@ -2422,6 +3893,23 @@
                   "type": "uuid"
                 },
                 "description": "The UUID of the newly created object."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "skipped_object_uuids": {
+                      "type": "array",
+                      "description": "The given objects that are not reservable.",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  }
+                }
               }
             }
           },
@@ -2506,6 +3994,9 @@
           "204": {
             "description": "The Rental Case was updated successfully."
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
           },
@@ -2531,6 +4022,9 @@
           "204": {
             "description": "The Rental Case was deleted successfully."
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
           },
@@ -2539,6 +4033,177 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/rental-management/rental-case/{rentalCaseUuid}/history": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "rentalCaseUuid",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "$ref": "#/components/parameters/PaginationPage"
+        },
+        {
+          "$ref": "#/components/parameters/HistoryPaginationPerPage"
+        }
+      ],
+      "get": {
+        "tags": [
+          "rental management"
+        ],
+        "summary": "Get the history of a Rental case",
+        "description": "Get the recorded changes of a single rental case, newest change first. Rental cases without any recorded change return an empty page.",
+        "operationId": "getRentalCaseHistory",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RentalCaseHistoryEntry"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/customer-api/v1/categories": {
+      "get": {
+        "tags": [
+          "objects"
+        ],
+        "summary": "List the categories an object can have.",
+        "description": "An object names one of these categories in `inventory_group` and holds its id in `inventory_group_id`.",
+        "operationId": "getCategories",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PaginationPage"
+          },
+          {
+            "$ref": "#/components/parameters/PaginationPerPage"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "uuid": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "id": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "position": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "uuid",
+                          "id",
+                          "name",
+                          "position"
+                        ]
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "The number of all categories, not only those on this page."
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "per_page",
+                    "total"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "406": {
+            "$ref": "#/components/responses/NotAcceptableError"
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
@@ -2563,7 +4228,6 @@
           "field definition"
         ],
         "summary": "Get all field definitions of a specific template.",
-        "description": "Get all field definitions of a specific template.",
         "operationId": "getAssetTrackingFieldDefinitions",
         "security": [
           {
@@ -2622,7 +4286,6 @@
           "field definition"
         ],
         "summary": "Create a new field definition for a specific template.",
-        "description": "Create a new field definition for a specific template.",
         "operationId": "postAssetTrackingFieldDefinition",
         "security": [
           {
@@ -2701,7 +4364,6 @@
           "field definition"
         ],
         "summary": "Get a field definition for a specific template.",
-        "description": "Get a field definition for a specific template.",
         "operationId": "getAssetTrackingFieldDefinition",
         "security": [
           {
@@ -2744,7 +4406,6 @@
           "field definition"
         ],
         "summary": "Update a field definition for a specific template.",
-        "description": "Update a field definition for a specific template.",
         "operationId": "putAssetTrackingFieldDefinition",
         "security": [
           {
@@ -2785,26 +4446,61 @@
     },
     "/customer-api/v1/files": {
       "get": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PaginationPage"
+          },
+          {
+            "$ref": "#/components/parameters/PaginationPerPage"
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "style": "deepObject",
+            "description": "Narrows the list by `uuid`, `name`, `type`, `size` or `created_at`, with the operators of the\nobject filter, e.g. `filter[name][like][]=invoice` or `filter[type][eq]=application/pdf`. An\nunknown field is refused with 400.\n",
+            "schema": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        ],
         "tags": [
           "files"
         ],
         "summary": "Get a list of file resources",
-        "description": "Get a list of file resources.",
+        "description": "Get a list of file resources, page by page.",
         "operationId": "getFiles",
         "responses": {
           "200": {
-            "description": "A list of latest 20 uploaded file resources",
+            "description": "One page of the uploaded file resources",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/File"
-                  },
-                  "maxItems": 20
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/File"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
@@ -2830,7 +4526,6 @@
           "files"
         ],
         "summary": "Create a new file resource",
-        "description": "Create a new file resource",
         "operationId": "postFiles",
         "requestBody": {
           "required": true,
@@ -2892,7 +4587,6 @@
           "files"
         ],
         "summary": "Get a file resource",
-        "description": "Get a file resource",
         "operationId": "getFile",
         "responses": {
           "200": {
@@ -2953,7 +4647,6 @@
           "files"
         ],
         "summary": "Get a file resource data",
-        "description": "Get a file resource data",
         "operationId": "getFileData",
         "responses": {
           "200": {
@@ -3000,8 +4693,34 @@
           "files"
         ],
         "summary": "Get a file resource thumbnail",
-        "description": "Get a file resource thumbnail",
+        "description": "Get a file resource thumbnail, by default 150 x 100 pixels. With `width` and `height` any other size within the limits is created on first request and reused afterwards. The picture is scaled to fit the requested box and keeps its aspect ratio. A file keeps a limited number of sizes besides the default one; once it has that many, a further new size is answered with 422, while the stored sizes and the default stay available.\n",
         "operationId": "getFileThumbnail",
+        "parameters": [
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "description": "Width of the thumbnail in pixels. Has to be sent together with `height`. The first request for a size creates the thumbnail and stores it; every later request for the same size hands out the stored one.\n",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2000
+            },
+            "example": 300
+          },
+          {
+            "name": "height",
+            "in": "query",
+            "required": false,
+            "description": "Height of the thumbnail in pixels. Has to be sent together with `width`. Without both parameters the thumbnail is 150 x 100 pixels.\n",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2000
+            },
+            "example": 200
+          }
+        ],
         "responses": {
           "200": {
             "description": "The file resource thumbnail",
@@ -3012,6 +4731,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
@@ -3025,6 +4747,9 @@
           "406": {
             "$ref": "#/components/responses/NotAcceptableError"
           },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
           }
@@ -3037,7 +4762,6 @@
           "circularity-hub"
         ],
         "summary": "Suggest the chub-category of given objects.",
-        "description": "Suggest the chub-category of given objects.",
         "operationId": "postAssetTrackingObjectSuggestChubCategory",
         "security": [
           {
@@ -3095,7 +4819,6 @@
           "circularity-hub"
         ],
         "summary": "Suggested or set price of given objects.",
-        "description": "Suggested or set price of given objects.",
         "operationId": "postAssetTrackingObjectSuggestChubPrice",
         "security": [
           {
@@ -3153,7 +4876,6 @@
           "circularity-hub"
         ],
         "summary": "Add object to circularity-hub.",
-        "description": "Add object to circularity-hub.",
         "operationId": "postAssetTrackingObjectChubAdd",
         "security": [
           {
@@ -3218,7 +4940,6 @@
           "circularity-hub"
         ],
         "summary": "Get all items from circularity-hub.",
-        "description": "Get all items from circularity-hub.",
         "operationId": "getItemsFromCircularityHub",
         "security": [
           {
@@ -3231,9 +4952,23 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CircularityHubItemFieldsWithValues"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CircularityHubItemFieldsWithValues"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
                   }
                 }
               }
@@ -3279,7 +5014,6 @@
           "circularity-hub"
         ],
         "summary": "Get one item from circularity-hub.",
-        "description": "Get one item from circularity-hub.",
         "operationId": "getOneItemFromCircularityHub",
         "security": [
           {
@@ -3454,7 +5188,6 @@
           "circularity-hub"
         ],
         "summary": "Get all orders from circularity-hub.",
-        "description": "Get all orders from circularity-hub.",
         "operationId": "getOrdersFromCircularityHub",
         "security": [
           {
@@ -3467,9 +5200,23 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CircularityHubOrder"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CircularityHubOrder"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
                   }
                 }
               }
@@ -3503,7 +5250,6 @@
           "circularity-hub"
         ],
         "summary": "Create order and checkout items from circularity-hub.",
-        "description": "Create order and checkout items from circularity-hub.",
         "operationId": "createOrderOfItemsForCircularityHub",
         "security": [
           {
@@ -3582,7 +5328,6 @@
           "circularity-hub"
         ],
         "summary": "Get one order from circularity-hub.",
-        "description": "Get one order from circularity-hub.",
         "operationId": "getOneOrderFromCircularityHub",
         "security": [
           {
@@ -3628,7 +5373,6 @@
           "circularity-hub"
         ],
         "summary": "Update one order.",
-        "description": "Update one order.",
         "operationId": "updateOneOrderFromCircularityHub",
         "security": [
           {
@@ -3724,6 +5468,24 @@
       }
     },
     "parameters": {
+      "ObjectCommentObjectUuid": {
+        "name": "objectUuid",
+        "in": "path",
+        "required": true,
+        "description": "The UUID of the object.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      },
+      "ObjectCommentUuid": {
+        "name": "commentUuid",
+        "in": "path",
+        "required": true,
+        "description": "The UUID of the comment.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      },
       "PaginationPage": {
         "name": "page",
         "description": "Page number of the results to fetch.",
@@ -3747,6 +5509,18 @@
           "default": 50,
           "minimum": 1,
           "maximum": 1000
+        }
+      },
+      "HistoryPaginationPerPage": {
+        "name": "per_page",
+        "description": "The number of history entries per page. A single entry can carry a full snapshot of the entity, so this is capped lower than the list endpoints.",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "default": 50,
+          "minimum": 1,
+          "maximum": 200
         }
       },
       "Filter": {
@@ -3832,6 +5606,47 @@
         "type": "string",
         "format": "uuid",
         "nullable": false
+      },
+      "ReportTemplate": {
+        "type": "object",
+        "description": "A pdf template of the instance.",
+        "additionalProperties": false,
+        "properties": {
+          "uuid": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name the template carries in the web app.",
+            "example": "Inventory list"
+          }
+        },
+        "required": [
+          "uuid",
+          "name"
+        ]
+      },
+      "CreateReport": {
+        "type": "object",
+        "description": "The template and the objects a pdf document is created from.",
+        "additionalProperties": false,
+        "properties": {
+          "report_template_uuid": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "object_uuids": {
+            "type": "array",
+            "description": "The objects rendered into the document, in the given order.",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        },
+        "required": [
+          "report_template_uuid",
+          "object_uuids"
+        ]
       },
       "AuthLoginRequest": {
         "type": "object",
@@ -3935,7 +5750,7 @@
       },
       "AuthLoginOrRefreshTokenFormData": {
         "type": "object",
-        "description": "You must provide either username, password and grant_type \"password\" or refresh_token and grant_type \"refresh_token\"",
+        "description": "Provide the fields for one of the supported grant types: \"password\", \"refresh_token\" or \"authorization_code\" (OAuth 2.1 authorization code + PKCE).",
         "properties": {
           "username": {
             "type": "string",
@@ -3949,6 +5764,18 @@
             "type": "string",
             "description": "Your refresh token."
           },
+          "code": {
+            "type": "string",
+            "description": "The authorization code obtained from the /authorize endpoint (authorization_code grant)."
+          },
+          "code_verifier": {
+            "type": "string",
+            "description": "The PKCE code verifier matching the code_challenge sent to /authorize (authorization_code grant)."
+          },
+          "redirect_uri": {
+            "type": "string",
+            "description": "The redirect URI that was used at the /authorize endpoint (authorization_code grant)."
+          },
           "client_id": {
             "type": "string",
             "description": "The client_id, request on [request](https://support.seventhings.com/kb-tickets/new)"
@@ -3956,9 +5783,10 @@
           "grant_type": {
             "enum": [
               "password",
-              "refresh_token"
+              "refresh_token",
+              "authorization_code"
             ],
-            "description": "The `password` grant type"
+            "description": "The OAuth 2 grant type."
           }
         },
         "required": [
@@ -4045,7 +5873,327 @@
           "<field_key_2>": "<field_value_2>",
           "<field_key_3>": "<field_value_3>"
         },
-        "description": "Fields defined in Template with its values, based on the type of the field.\nThere is a difference with what can be send via POST/PUT/PATCH requests,\nand what will be returned via GET\n\nThis examples shows what data can be expected for ceraint field type:\n\nPOST/PUT/PATCH\n```\n{\n    \"ATTACHMENT\": \"array<string (fileUuid)>\",\n    \"BARCODE\": \"string\",\n    \"DATE\": \"string (Y-m-d)\",\n    \"DATETIME\": \"string (Y-m-d\\TH:i:sP)\",\n    \"DECIMAL\": \"decimal (1.23)\",\n    \"DROPDOWN\": \"string\",\n    \"LINK\": \"string\",\n    \"LINKED_ASSET\": \"int (asset id) | string (asset uuid)\",\n    \"LINKED_LOCATION\": \"int (location id) | string (location uuid)\",\n    \"LINKED_ROOM\": \"int (room id)| string (room uuid)\",\n    \"LINKED_USER\": \"int (user id)| string (user uuid)\",\n    \"LINKED_PERSON\": \"int (person id)| string (person uuid)\",\n    \"LONG_TEXT\": \"string\",\n    \"MONEY\": \"decimal (1.23)\",\n    \"NUMBER\": \"int (123)\",\n    \"REMINDER\": \"string (Y-m-d)\",\n    \"TEXT\": \"string\",\n}\n```\n\nGET\n```\n{\n    \"ATTACHMENT\": [\n        {\n            \"uuid\": \"string (uuid)\",\n            \"type\": \"string\",\n            \"size\": \"int\",\n            \"data_uri\": \"string\",\n            \"file_uri\": \"string\",\n            \"thumbnail_uri\": \"string\",\n        }\n    ],\n    \"BARCODE\": \"string\",\n    \"DATE\": \"string (Y-m-d)\",\n    \"DATETIME\": \"string (Y-m-d\\TH:i:sP)\",\n    \"DECIMAL\": \"decimal (1.23)\",\n    \"DROPDOWN\": \"string\",\n    \"LINK\": \"string\",\n    \"LINKED_ASSET\": {\n        \"id\": \"int\",\n        \"uuid\": \"string (uuid)\",\n        \"display_name\": \"string\"\n    },\n    \"LINKED_LOCATION\": {\n        \"id\": \"int\",\n        \"uuid\": \"string (uuid)\",\n        \"display_name\": \"string\"\n    },\n    \"LINKED_ROOM\": {\n        \"id\": \"int\",\n        \"uuid\": \"string (uuid)\",\n        \"display_name\": \"string\"\n    },\n    \"LINKED_USER\": {\n        \"id\": \"int\",\n        \"uuid\": \"string (uuid)\",\n        \"display_name\": \"string\"\n    },\n    \"LINKED_PERSON\": {\n        \"id\": \"int\",\n        \"uuid\": \"string (uuid)\",\n        \"display_name\": \"string\"\n    },\n    \"LONG_TEXT\": \"string\",\n    \"MONEY\": \"decimal (1.23)\",\n    \"NUMBER\": \"int (123)\",\n    \"REMINDER\": \"string (Y-m-d)\",\n    \"TEXT\": \"string\",\n}\n```\n"
+        "description": "Fields defined in Template with its values, based on the type of the field.\nThere is a difference with what can be send via POST/PUT/PATCH requests,\nand what will be returned via GET\n\nThe category of an object is read and written by its name in `inventory_group`. Its id is\nreturned in `inventory_group_id` as well and can be written there instead of the name. An update\nsending both writes the one that differs from the stored category; a request naming two\ndifferent categories in both is refused. Writing a name that matches no category\nadds that category. Filters accept `filter[inventory_group]` with names and `filter[inventory_group_id]`\nwith ids. A name that matches no category finds nothing with `eq`, `in` and `like`, and excludes\nnothing with `neq`, `nin` and `not_like`. A filter that names different categories for the same\noperator in both fields is refused with 422.\n\nThis examples shows what data can be expected for ceraint field type:\n\nPOST/PUT/PATCH\n```\n{\n    \"ATTACHMENT\": \"array<string (fileUuid)>\",\n    \"BARCODE\": \"string\",\n    \"DATE\": \"string (Y-m-d)\",\n    \"DATETIME\": \"string (Y-m-d\\TH:i:sP)\",\n    \"DECIMAL\": \"decimal (1.23)\",\n    \"CATEGORY\": \"string (category name)\",\n    \"DROPDOWN\": \"string\",\n    \"MULTI_SELECT\": \"array<string>\",\n    \"LINK\": \"string\",\n    \"LINKED_ASSET\": \"int (asset id) | string (asset uuid)\",\n    \"LINKED_LOCATION\": \"int (location id) | string (location uuid)\",\n    \"LINKED_ROOM\": \"int (room id)| string (room uuid)\",\n    \"LINKED_USER\": \"int (user id)| string (user uuid)\",\n    \"LINKED_PERSON\": \"int (person id)| string (person uuid)\",\n    \"LONG_TEXT\": \"string\",\n    \"MONEY\": \"decimal (1.23)\",\n    \"NUMBER\": \"int (123)\",\n    \"REMINDER\": \"string (Y-m-d)\",\n    \"TEXT\": \"string\",\n}\n```\n\nGET\n```\n{\n    \"ATTACHMENT\": [\n        {\n            \"uuid\": \"string (uuid)\",\n            \"type\": \"string\",\n            \"size\": \"int\",\n            \"data_uri\": \"string\",\n            \"file_uri\": \"string\",\n            \"thumbnail_uri\": \"string\",\n        }\n    ],\n    \"BARCODE\": \"string\",\n    \"DATE\": \"string (Y-m-d)\",\n    \"DATETIME\": \"string (Y-m-d\\TH:i:sP)\",\n    \"DECIMAL\": \"decimal (1.23)\",\n    \"CATEGORY\": \"string (category name)\",\n    \"DROPDOWN\": \"string\",\n    \"MULTI_SELECT\": \"array<string>\",\n    \"LINK\": \"string\",\n    \"LINKED_ASSET\": {\n        \"id\": \"int\",\n        \"uuid\": \"string (uuid)\",\n        \"display_name\": \"string\"\n    },\n    \"LINKED_LOCATION\": {\n        \"id\": \"int\",\n        \"uuid\": \"string (uuid)\",\n        \"display_name\": \"string\"\n    },\n    \"LINKED_ROOM\": {\n        \"id\": \"int\",\n        \"uuid\": \"string (uuid)\",\n        \"display_name\": \"string\"\n    },\n    \"LINKED_USER\": {\n        \"id\": \"int\",\n        \"uuid\": \"string (uuid)\",\n        \"display_name\": \"string\"\n    },\n    \"LINKED_PERSON\": {\n        \"id\": \"int\",\n        \"uuid\": \"string (uuid)\",\n        \"display_name\": \"string\"\n    },\n    \"LONG_TEXT\": \"string\",\n    \"MONEY\": \"decimal (1.23)\",\n    \"NUMBER\": \"int (123)\",\n    \"REMINDER\": \"string (Y-m-d)\",\n    \"TEXT\": \"string\",\n}\n```\n"
+      },
+      "RoomHistoryEntry": {
+        "type": "object",
+        "description": "A single recorded change of a room.",
+        "additionalProperties": false,
+        "properties": {
+          "room_uuid": {
+            "type": "string",
+            "description": "The UUID of the room the change belongs to.",
+            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+          },
+          "user_uuid": {
+            "type": "string",
+            "description": "The UUID of the user who caused the change.",
+            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+          },
+          "occurred_at": {
+            "type": "string",
+            "description": "The date and time of the change, in UTC.",
+            "format": "date-time",
+            "example": "2022-04-01T12:00:00+00:00"
+          },
+          "event_name": {
+            "type": "string",
+            "description": "The name of the recorded event.",
+            "example": "Room modified"
+          },
+          "description": {
+            "type": "string",
+            "description": "The description of the change, in English.",
+            "example": "System user added room 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'."
+          },
+          "details": {
+            "type": "string",
+            "description": "Further details of the change as a JSON string, e.g. the snapshot of the room including the changed values. Can be empty.",
+            "example": ""
+          }
+        }
+      },
+      "LocationHistoryEntry": {
+        "type": "object",
+        "description": "A single recorded change of a location.",
+        "additionalProperties": false,
+        "properties": {
+          "location_uuid": {
+            "type": "string",
+            "description": "The UUID of the location the change belongs to.",
+            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+          },
+          "user_uuid": {
+            "type": "string",
+            "description": "The UUID of the user who caused the change.",
+            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+          },
+          "occurred_at": {
+            "type": "string",
+            "description": "The date and time of the change, in UTC.",
+            "format": "date-time",
+            "example": "2022-04-01T12:00:00+00:00"
+          },
+          "event_name": {
+            "type": "string",
+            "description": "The name of the recorded event.",
+            "example": "Location modified"
+          },
+          "description": {
+            "type": "string",
+            "description": "The description of the change, in English.",
+            "example": "System user added location 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'."
+          },
+          "details": {
+            "type": "string",
+            "description": "Further details of the change as a JSON string, e.g. the snapshot of the location including the changed values. Can be empty.",
+            "example": ""
+          }
+        }
+      },
+      "PersonHistoryEntry": {
+        "type": "object",
+        "description": "A single recorded change of a person.",
+        "additionalProperties": false,
+        "properties": {
+          "person_uuid": {
+            "type": "string",
+            "description": "The UUID of the person the change belongs to.",
+            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+          },
+          "user_uuid": {
+            "type": "string",
+            "description": "The UUID of the user who caused the change.",
+            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+          },
+          "occurred_at": {
+            "type": "string",
+            "description": "The date and time of the change, in UTC.",
+            "format": "date-time",
+            "example": "2022-04-01T12:00:00+00:00"
+          },
+          "event_name": {
+            "type": "string",
+            "description": "The name of the recorded event.",
+            "example": "Person modified"
+          },
+          "description": {
+            "type": "string",
+            "description": "The description of the change, in English.",
+            "example": "System user added person 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'."
+          },
+          "details": {
+            "type": "string",
+            "description": "Further details of the change as a JSON string, e.g. the snapshot of the person including the changed values. Can be empty.",
+            "example": ""
+          }
+        }
+      },
+      "TaskHistoryEntry": {
+        "type": "object",
+        "description": "A single recorded change of a task.",
+        "additionalProperties": false,
+        "properties": {
+          "task_uuid": {
+            "type": "string",
+            "description": "The UUID of the task the change belongs to.",
+            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+          },
+          "user_uuid": {
+            "type": "string",
+            "description": "The UUID of the user who caused the change.",
+            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+          },
+          "occurred_at": {
+            "type": "string",
+            "description": "The date and time of the change, in UTC.",
+            "format": "date-time",
+            "example": "2022-04-01T12:00:00+00:00"
+          },
+          "event_name": {
+            "type": "string",
+            "description": "The name of the recorded event.",
+            "example": "Task rescheduled"
+          },
+          "description": {
+            "type": "string",
+            "description": "The description of the change, in English.",
+            "example": "System user rescheduled task 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'."
+          },
+          "details": {
+            "type": "string",
+            "description": "Further details of the change as a JSON string, e.g. the snapshot of the task including the changed values. Can be empty.",
+            "example": ""
+          }
+        }
+      },
+      "RentalCaseHistoryEntry": {
+        "type": "object",
+        "description": "A single recorded change of a rental case.",
+        "additionalProperties": false,
+        "properties": {
+          "rental_case_uuid": {
+            "type": "string",
+            "description": "The UUID of the rental case the change belongs to.",
+            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+          },
+          "user_uuid": {
+            "type": "string",
+            "description": "The UUID of the user who caused the change.",
+            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+          },
+          "occurred_at": {
+            "type": "string",
+            "description": "The date and time of the change, in UTC.",
+            "format": "date-time",
+            "example": "2022-04-01T12:00:00+00:00"
+          },
+          "event_name": {
+            "type": "string",
+            "description": "The name of the recorded event.",
+            "example": "Rental case rescheduled"
+          },
+          "description": {
+            "type": "string",
+            "description": "The description of the change, in English.",
+            "example": "System user rescheduled rental case 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'."
+          },
+          "details": {
+            "type": "string",
+            "description": "Further details of the change as a JSON string, e.g. the snapshot of the rental case including the changed values. Can be empty.",
+            "example": ""
+          }
+        }
+      },
+      "ObjectComment": {
+        "type": "object",
+        "description": "A comment on an object.",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "format": "uuid",
+            "example": "5e0b7a8c-2f6d-4b1e-9a3c-7d4f1e2b6c01"
+          },
+          "text": {
+            "type": "string",
+            "example": "The drawer jams."
+          },
+          "written_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the comment was written, in UTC.",
+            "example": "2026-11-26T10:48:00+00:00"
+          },
+          "author": {
+            "type": "object",
+            "properties": {
+              "uuid": {
+                "type": "string",
+                "format": "uuid",
+                "example": "5e0b7a8c-2f6d-4b1e-9a3c-7d4f1e2b6c03"
+              },
+              "name": {
+                "type": "string",
+                "nullable": true,
+                "description": "Null when the author no longer exists.",
+                "example": "Jane Doe"
+              }
+            },
+            "required": [
+              "uuid",
+              "name"
+            ]
+          },
+          "resolution": {
+            "type": "object",
+            "nullable": true,
+            "description": "Who resolved the comment and when; null while it is open.",
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the comment was resolved, in UTC.",
+                "example": "2026-11-27T08:12:00+00:00"
+              },
+              "by": {
+                "type": "object",
+                "properties": {
+                  "uuid": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "5e0b7a8c-2f6d-4b1e-9a3c-7d4f1e2b6c04"
+                  },
+                  "name": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Null when the user no longer exists.",
+                    "example": "John Doe"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "name"
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "by"
+            ]
+          }
+        },
+        "required": [
+          "uuid",
+          "text",
+          "written_at",
+          "author",
+          "resolution"
+        ]
+      },
+      "ObjectCommentInput": {
+        "type": "object",
+        "description": "A new comment on an object.",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Leading and trailing whitespace is removed; what remains must not be empty and holds at most 2000 characters.\n",
+            "example": "The drawer jams."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "ObjectHistoryEntry": {
+        "type": "object",
+        "description": "A single recorded change in the history of an object. The history is assembled from four sources and `type` says which one an entry comes from: `asset` for a change of the object itself, `task` for a task that referenced it, `rental_case` for a rental case it was part of, and `object_merge` for another object that was merged into it. The first three carry their payload in `properties`; an `object_merge` entry carries `user_id` and `absorbedObjectData` instead. Fields the calling role may not see are left out of a change entry.",
+        "additionalProperties": true,
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The source the entry comes from.",
+            "enum": [
+              "asset",
+              "task",
+              "rental_case",
+              "object_merge"
+            ],
+            "example": "asset"
+          },
+          "date": {
+            "type": "string",
+            "description": "The date and time of the change, in UTC.",
+            "format": "date-time",
+            "example": "2022-04-01T12:00:00+00:00"
+          },
+          "properties": {
+            "type": "object",
+            "description": "The payload of the entry. Absent for an entry of type `object_merge`.",
+            "additionalProperties": true
+          }
+        }
       },
       "CreateLocation": {
         "type": "object",
@@ -4127,12 +6275,12 @@
         "maximum": 9007199254740992
       },
       "Person": {
-        "type": "object",
-        "properties": {
-          "fields": {
+        "allOf": [
+          {
             "$ref": "#/components/schemas/AssetTrackingFieldsWithValues"
           }
-        }
+        ],
+        "description": "A person represented as a flat map of field keys to values."
       },
       "PersonId": {
         "type": "integer",
@@ -4142,6 +6290,35 @@
       "CreatePerson": {
         "type": "object",
         "description": "Create a new person",
+        "properties": {
+          "fields": {
+            "$ref": "#/components/schemas/AssetTrackingFieldsWithValues"
+          }
+        },
+        "required": [
+          "fields"
+        ]
+      },
+      "CatalogItem": {
+        "type": "object",
+        "description": "An entry of the product catalog: reusable master data for creating objects.\nThe object fields of a catalog item carry the prefix `catalog_object_` in front of the\nfield key of the object field (e.g. `catalog_object_inventory_name`). The fields `id`,\n`created_at`, `updated_at` and `updated_by_user_id` belong to the catalog item itself\nand carry no prefix.\n",
+        "properties": {
+          "uuid": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/AssetTrackingFieldsWithValues"
+          }
+        },
+        "required": [
+          "uuid",
+          "fields"
+        ]
+      },
+      "CreateCatalogItem": {
+        "type": "object",
+        "description": "The field values of a catalog item, keyed like the `fields` of a read catalog item. A field\nthat is not part of the catalog is rejected, as is a value for a field that must stay empty\non a catalog item (e.g. a unique object field). Values for `id`, `created_at`, `updated_at`\nand `updated_by_user_id` are ignored.\n",
+        "additionalProperties": false,
         "properties": {
           "fields": {
             "$ref": "#/components/schemas/AssetTrackingFieldsWithValues"
@@ -4175,10 +6352,11 @@
           },
           "reminders": {
             "type": "array",
+            "description": "The reminders of the task. An empty list means that no reminder is sent. A time interval with the value `0` reminds on the deadline itself.",
             "items": {
               "$ref": "#/components/schemas/TaskTimeInterval"
             },
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 2
           },
           "recurring_schedule": {
@@ -4217,6 +6395,9 @@
             },
             "minItems": 0
           },
+          "tags": {
+            "$ref": "#/components/schemas/Tags"
+          },
           "notify": {
             "type": "boolean"
           }
@@ -4226,7 +6407,6 @@
           "deadline",
           "assignees",
           "references",
-          "reminders",
           "recurring_schedule"
         ]
       },
@@ -4261,10 +6441,11 @@
           },
           "reminders": {
             "type": "array",
+            "description": "The reminders of the task. An empty list means that no reminder is sent. A time interval with the value `0` reminds on the deadline itself.",
             "items": {
               "$ref": "#/components/schemas/TaskTimeInterval"
             },
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 2
           },
           "recurring_schedule": {
@@ -4303,6 +6484,15 @@
             },
             "minItems": 0
           },
+          "tags": {
+            "description": "If omitted or null, the task keeps its tags. An empty list removes them all.",
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tags"
+              }
+            ]
+          },
           "notify": {
             "type": "boolean"
           }
@@ -4312,7 +6502,6 @@
           "deadline",
           "assignees",
           "references",
-          "reminders",
           "recurring_schedule"
         ]
       },
@@ -4360,12 +6549,20 @@
             "format": "date",
             "example": "2022-04-01"
           },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "The date and time the task was created, in UTC.",
+            "example": "2026-10-14T09:12:21+00:00"
+          },
           "reminders": {
             "type": "array",
+            "description": "The reminders of the task. An empty list means that no reminder is sent. A time interval with the value `0` reminds on the deadline itself.",
             "items": {
               "$ref": "#/components/schemas/TaskTimeInterval"
             },
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 2
           },
           "recurring_schedule": {
@@ -4402,6 +6599,9 @@
             },
             "minItems": 0
           },
+          "tags": {
+            "$ref": "#/components/schemas/Tags"
+          },
           "slug": {
             "type": "string",
             "example": "TASK-132"
@@ -4418,6 +6618,7 @@
           "reminders",
           "recurring_schedule",
           "attachments",
+          "tags",
           "slug"
         ]
       },
@@ -4445,6 +6646,12 @@
             "readOnly": true,
             "description": "The id of the referenced object.",
             "example": 1
+          },
+          "may_open": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether the current user may open the referenced object. False for an object that is in a room the user may not access or that the visibility rule of the user's role hides; the reference itself stays visible.\n",
+            "example": true
           },
           "status": {
             "$ref": "#/components/schemas/TaskReferenceStatus"
@@ -4563,6 +6770,26 @@
             "minItems": 1,
             "maxItems": 100
           },
+          "is_full_day": {
+            "type": "boolean",
+            "nullable": true,
+            "example": false,
+            "description": "`true` reserves whole days in UTC from `issue_date` to `due_date`. `false` reserves from `issue_at` to `due_at`. If omitted, `issue_at` and `due_at` decide: with both given the rental case has times, without them an update keeps the kind and times of the stored rental case and moves its times to the given dates, and a new rental case is full-day."
+          },
+          "issue_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2025-04-23T08:00:00+00:00",
+            "description": "The pickup time, required for a rental case with times and ignored for a full-day one. Any offset is accepted and stored as UTC; `issue_date` is then derived from it."
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2025-04-23T10:00:00+00:00",
+            "description": "The return time, required for a rental case with times and ignored for a full-day one. It is exclusive, so another rental case of the same object may start at this time. `due_date` is derived from it."
+          },
           "issue_date": {
             "type": "string",
             "format": "date",
@@ -4572,7 +6799,7 @@
           "issue_date_reminder": {
             "type": "object",
             "nullable": true,
-            "description": "The amount of time to send a reminder.",
+            "description": "The lead time before the pickup date at which a reminder is sent. `null` means that no reminder is sent, the value `0` reminds on the pickup date itself.",
             "additionalProperties": false,
             "properties": {
               "unit": {
@@ -4606,6 +6833,7 @@
           "due_date_reminder": {
             "type": "object",
             "nullable": true,
+            "description": "The lead time before the return date at which a reminder is sent. `null` means that no reminder is sent, the value `0` reminds on the return date itself.",
             "additionalProperties": false,
             "properties": {
               "unit": {
@@ -4674,6 +6902,19 @@
               "example": "7d8296ad-da7c-45f7-b676-9220b3a9d4dc"
             },
             "minItems": 0
+          },
+          "tags": {
+            "description": "On an update an omitted or null list keeps the tags of the rental case, an empty list removes them all.",
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Tags"
+              }
+            ]
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "`false` sends no in-app notification and no email about this operation, and the rental case keeps this setting for the automatic messages: overdue pickup or return and the reminders before pickup and return. `true` turns them on again. If omitted, this operation notifies as usual, a new rental case sends the automatic messages and an existing one keeps its setting."
           }
         },
         "required": [
@@ -4682,6 +6923,7 @@
           "issue_date",
           "due_date",
           "responsible_user_uuid",
+          "renter",
           "attachments"
         ]
       },
@@ -4720,6 +6962,25 @@
             "minItems": 1,
             "maxItems": 100
           },
+          "is_full_day": {
+            "type": "boolean",
+            "example": false,
+            "description": "Whether the rental case reserves whole days in UTC. Rental cases created before times existed are full-day."
+          },
+          "issue_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2025-04-23T08:00:00+00:00",
+            "description": "The pickup time in UTC, `null` for a full-day rental case."
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2025-04-23T10:00:00+00:00",
+            "description": "The exclusive return time in UTC, `null` for a full-day rental case."
+          },
           "issue_date": {
             "type": "string",
             "format": "date",
@@ -4727,7 +6988,7 @@
             "description": "The start of the rental case."
           },
           "issue_date_reminder": {
-            "description": "The amount of time to send a reminder.",
+            "description": "The lead time before the pickup date at which a reminder is sent. `null` means that no reminder is sent, the value `0` reminds on the pickup date itself.",
             "type": "object",
             "nullable": true,
             "additionalProperties": false,
@@ -4761,7 +7022,7 @@
             "description": "The start of the rental case."
           },
           "due_date_reminder": {
-            "description": "The amount of time to send a reminder.",
+            "description": "The lead time before the return date at which a reminder is sent. `null` means that no reminder is sent, the value `0` reminds on the return date itself.",
             "type": "object",
             "nullable": true,
             "additionalProperties": false,
@@ -4795,9 +7056,27 @@
             "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
           },
           "renter": {
-            "type": "string",
-            "description": "The name of the renter.",
-            "example": "seventhings GmbH"
+            "type": "object",
+            "description": "The renter.",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "user"
+                ],
+                "description": "The type of the renter.",
+                "example": "plain"
+              },
+              "value": {
+                "type": "string",
+                "description": "The value of the renter. In case of a user the uuid is given."
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ]
           },
           "comment": {
             "type": "string",
@@ -4811,6 +7090,13 @@
               "$ref": "#/components/schemas/RentalCaseAttachmentFile"
             },
             "minItems": 0
+          },
+          "tags": {
+            "$ref": "#/components/schemas/Tags"
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "Whether the automatic messages about this rental case are sent: overdue pickup or return and the reminders before pickup and return. `false` once the rental case was created or changed with `notify` set to `false`."
           }
         },
         "required": [
@@ -4818,49 +7104,30 @@
           "status",
           "title",
           "references",
+          "is_full_day",
           "issue_date",
+          "issue_at",
           "due_date",
+          "due_at",
           "responsible_user_uuid",
-          "attachments"
+          "attachments",
+          "tags",
+          "notify"
         ]
       },
-      "RentalCaseAuditLogEntry": {
-        "type": "object",
-        "description": "The audit log entry of a reminder event.",
-        "additionalProperties": false,
-        "properties": {
-          "rental_case_uuid": {
-            "type": "string",
-            "description": "The UUID of the reminder.",
-            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
-          },
-          "user_uuid": {
-            "type": "string",
-            "description": "The UUID of the user who triggered the event.",
-            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
-          },
-          "occurred_at": {
-            "type": "string",
-            "description": "The date and time when the event was triggered.",
-            "format": "date-time",
-            "example": "2022-04-01T12:00:00+00:00"
-          },
-          "event_name": {
-            "type": "string",
-            "description": "The name of the event.",
-            "example": "Field added"
-          },
-          "description": {
-            "type": "string",
-            "description": "The description of the event that was triggered.",
-            "example": "System user added field 'scancode' to template 'location'."
-          },
-          "details": {
-            "type": "string",
-            "description": "Further details regarding the event, e.g. the JSON representation of the field. Can be empty.",
-            "example": ""
-          }
-        }
+      "Tags": {
+        "type": "array",
+        "description": "Free-text tags. Surrounding spaces are removed, and tags that differ only in upper and lower case count as one; the first spelling is kept.",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "example": "Summer festival"
+        },
+        "example": [
+          "Summer festival",
+          "Team north"
+        ]
       },
       "RentalCaseReference": {
         "type": "object",
@@ -4886,6 +7153,12 @@
             "readOnly": true,
             "description": "The id of the referenced object.",
             "example": 1
+          },
+          "may_open": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether the current user may open the referenced object. False for an object that is in a room the user may not access or that the visibility rule of the user's role hides; the reference itself stays visible.\n",
+            "example": true
           }
         },
         "required": [
@@ -5014,6 +7287,11 @@
           },
           "relations": {
             "$ref": "#/components/schemas/FieldDefinitionRelations"
+          },
+          "is_meta_field": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Only in the list of field definitions. True for a field that comes with a switched-on feature instead of belonging to the template; its definition cannot be changed."
           }
         },
         "required": [
@@ -5070,6 +7348,9 @@
             "$ref": "#/components/schemas/FieldTypeLinkedRoom"
           },
           {
+            "$ref": "#/components/schemas/FieldTypeCategory"
+          },
+          {
             "$ref": "#/components/schemas/FieldTypeLinkedUser"
           },
           {
@@ -5080,6 +7361,9 @@
           },
           {
             "$ref": "#/components/schemas/FieldTypeMoney"
+          },
+          {
+            "$ref": "#/components/schemas/FieldTypeMultiSelect"
           },
           {
             "$ref": "#/components/schemas/FieldTypeNumber"
@@ -5218,6 +7502,24 @@
           "constraints"
         ]
       },
+      "FieldTypeMultiSelect": {
+        "type": "object",
+        "description": "A multi-select field type. Its value is a list of its possible values, in the order they were selected.",
+        "properties": {
+          "name": {
+            "enum": [
+              "MULTI_SELECT"
+            ]
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/FieldValueConstraints"
+          }
+        },
+        "required": [
+          "name",
+          "constraints"
+        ]
+      },
       "FieldTypeFieldValueComparison": {
         "type": "object",
         "description": "A field value comparison field type",
@@ -5279,6 +7581,24 @@
           "name": {
             "enum": [
               "LINKED_LOCATION"
+            ]
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/FieldValueConstraints"
+          }
+        },
+        "required": [
+          "name",
+          "constraints"
+        ]
+      },
+      "FieldTypeCategory": {
+        "type": "object",
+        "description": "A category field type. Only the category field of an object has it, and it cannot be added.",
+        "properties": {
+          "name": {
+            "enum": [
+              "CATEGORY"
             ]
           },
           "constraints": {
@@ -5626,9 +7946,15 @@
           },
           {
             "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         ],
-        "description": "The default value of the field",
+        "description": "The default value of the field. A multi-select field takes and returns a list of its possible values.",
         "nullable": true
       },
       "FieldDefinitionPossibleValues": {
@@ -6443,7 +8769,7 @@
         "example": {
           "<filter_id>": "<filter_name>"
         },
-        "description": "Fields are defined in Template, so this examples are based on the ~type~ of the field,\nnot on the FieldKey\n\nThe filter parameter is a deep object, which means that it can have multiple levels of nesting.\nIn the first level there is the field name, in the second level there is the operator and\nin the third level there are the values or the value.\nfor example: `filter[TEXT][eq]='exact searched text'`\n\nThe exact field name you can find in the field definition list of your customer instance.\n\nThe known operators which can be used for one value per field you can find here:\n- `eq` which is used for exact match\n- `neq` which is used for the opposite of an exact match\n- `gt` which is used for a greater than match\n- `gt_or_null` which is used for a greater than match or null\n- `gte` which is used for a greater than or equal match\n- `gte_or_null` which is used for a greater than or equal match or null\n- `lt` which is used for a less than match\n- `lt_or_null` which is used for a less than match or null\n- `lte` which is used for a less than or equal match\n- `lte_or_null` which is used for a less than or equal match or null\n\nHere is the list of the known operators which can be used for multiple values per field:\n- `like` which is used for a partial match\n- `not_like` which is used for a partial mismatch\n- `in` which is used for a list of exact matches\n- `nin` which is used for a list of the opposite of exact matches\n\nHere are some examples:\n- `filter[TEXT][eq]='exact searched text'`\n- `filter[TEXT][neq]='exact searched text'`\n- `filter[TEXT][like][]='searched text'`\n- `filter[TEXT][not_like][]='searched text'`\n- `filter[TEXT][in][]='searched text'`\n- `filter[TEXT][nin][]='searched text'`\n- `filter[DATE][gt]=2022-11-15`\n- `filter[DATE][gt_or_null]=2022-11-15`\n- `filter[DATE][gte]=2022-11-15`\n- `filter[DATE][gte_or_null]=2022-11-15`\n- `filter[DATE][lt]=2022-11-15&filter[DATE][gt]=2022-11-14`\n- `filter[DATE][lt_or_null]=2022-11-15&filter[DATE][gt]=2022-11-14`\n- `filter[DATE][lte]=2022-11-15&filter[DATE][gt]=2022-11-14`\n- `filter[DATE][lte_or_null]=2022-11-15&filter[DATE][gt]=2022-11-14`\n- `filter[DATETIME][gt]=2022-11-15+00:00:00`\n- `filter[DATETIME][lt]=2022-11-15+00:00:00&filter[DATETIME][gt]=2022-11-14+00:00:00`\n"
+        "description": "Fields are defined in Template, so this examples are based on the ~type~ of the field,\nnot on the FieldKey\n\nThe filter parameter is a deep object, which means that it can have multiple levels of nesting.\nIn the first level there is the field name, in the second level there is the operator and\nin the third level there are the values or the value.\nfor example: `filter[TEXT][eq]='exact searched text'`\n\nThe exact field name you can find in the field definition list of your customer instance.\n\nThe known operators which can be used for one value per field you can find here:\n- `eq` which is used for exact match\n- `neq` which is used for the opposite of an exact match\n- `gt` which is used for a greater than match\n- `gt_or_null` which is used for a greater than match or null\n- `gte` which is used for a greater than or equal match\n- `gte_or_null` which is used for a greater than or equal match or null\n- `lt` which is used for a less than match\n- `lt_or_null` which is used for a less than match or null\n- `lte` which is used for a less than or equal match\n- `lte_or_null` which is used for a less than or equal match or null\n\nHere is the list of the known operators which can be used for multiple values per field:\n- `like` which is used for a partial match\n- `not_like` which is used for a partial mismatch\n- `in` which is used for a list of exact matches\n- `nin` which is used for a list of the opposite of exact matches\n\n`neq`, `nin` and `not_like` keep the records whose field holds no value (`null`). To leave\nthose out as well, add `not_null` for the same field, e.g.\n`filter[TEXT][nin][]='searched text'&filter[TEXT][not_null]`.\n\nGroups join conditions with `or`, `and` or `not`, while everything outside a group stays\njoined with AND. A group can stand around several fields or inside a single field, may hold\nany operator and may hold further groups. `not` keeps the records that do not match all the\nconditions inside it. A record whose field inside `not` has no value falls out as well; to keep\nit, add `null` for that field next to the `not` in an `or` group, e.g.\n`filter[or][not][TEXT][like][]=printer&filter[or][TEXT][null]`.\nA group takes named entries only, so two conditions on the same field\ngo into a group of that field. Fields that are not part of the template, such as the counters\nof an object, cannot be used inside a group around fields.\n- around fields: `filter[or][TEXT][like][]=printer&filter[or][NUMBER][gt]=10`\n- inside a field, e.g. everything outside a range including the records without a value:\n  `filter[DATE][or][lt_or_null]=2020-07-01&filter[DATE][or][gt]=2020-12-31`\n- nested: `filter[or][and][DATE][gte]=2020-01-01&filter[or][and][NUMBER][lt]=5&filter[or][TEXT][empty]`\n- in a JSON body: `{\"or\": {\"TEXT\": {\"like\": [\"printer\"]}, \"DATE\": {\"not\": {\"null\": \"\"}}}}`\n\nThese operators ask about the presence of a value and therefore take no value at all:\n- `empty` which matches `null`, an empty text and an empty list\n- `not_empty` which matches everything the `empty` operator does not match\n- `null` which matches `null` only\n- `not_null` which matches everything except `null`\n\nA multi-select field holds a list of options and compares it as a whole, in any order:\n- `eq` matches exactly the given options, e.g. `filter[MULTI_SELECT][eq][]=Wood&filter[MULTI_SELECT][eq][]=Metal`\n- `neq` matches everything but exactly the given options, also no option at all\n- `in` matches at least the given options, e.g. `filter[MULTI_SELECT][in][]=Wood`\n- `like`, `not_like`, `empty`, `not_empty`, `null` and `not_null` work as for any other field\n- every other operator is refused\n\nA field holding the number `0` (or the text `\"0\"`) is **not** empty — it carries a value.\nUse `filter[FIELD][eq]=0` to find those, and mind the difference between `empty` and\n`null`: a field holding an empty text is empty, but it is not null.\n\nHere are some examples:\n- `filter[TEXT][eq]='exact searched text'`\n- `filter[TEXT][neq]='exact searched text'`\n- `filter[TEXT][like][]='searched text'`\n- `filter[TEXT][not_like][]='searched text'`\n- `filter[TEXT][in][]='searched text'`\n- `filter[TEXT][nin][]='searched text'`\n- `filter[DATE][gt]=2022-11-15`\n- `filter[DATE][gt_or_null]=2022-11-15`\n- `filter[DATE][gte]=2022-11-15`\n- `filter[DATE][gte_or_null]=2022-11-15`\n- `filter[DATE][lt]=2022-11-15&filter[DATE][gt]=2022-11-14`\n- `filter[DATE][lt_or_null]=2022-11-15&filter[DATE][gt]=2022-11-14`\n- `filter[DATE][lte]=2022-11-15&filter[DATE][gt]=2022-11-14`\n- `filter[DATE][lte_or_null]=2022-11-15&filter[DATE][gt]=2022-11-14`\n- `filter[DATETIME][gt]=2022-11-15+00:00:00`\n- `filter[DATETIME][lt]=2022-11-15+00:00:00&filter[DATETIME][gt]=2022-11-14+00:00:00`\n- `filter[NUMBER][or][lt_or_null]=10&filter[NUMBER][or][gt]=20`\n- `filter[not][TEXT][like][]='searched text'`\n- `filter[TEXT][empty]`\n- `filter[TEXT][not_empty]`\n- `filter[DATE][null]`\n- `filter[DATE][not_null]`\n"
       },
       "Sorting": {
         "type": "object",

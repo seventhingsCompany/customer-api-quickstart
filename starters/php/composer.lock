@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b263868a59a0d5074c2fc14b7425bda7",
+    "content-hash": "7bbd264873de8ec910d578ea84eeb2e5",
     "packages": [
         {
             "name": "guzzlehttp/guzzle",
@@ -543,16 +543,16 @@
         },
         {
             "name": "seventhings/customer-api-php",
-            "version": "v1.5.0",
+            "version": "v1.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/seventhingsCompany/customer-api-php.git",
-                "reference": "cb3ba975942e1dabdfb656a7c2583dc96f4a8104"
+                "reference": "119a9cfa21a375d26ebe316949188974ec11a029"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/seventhingsCompany/customer-api-php/zipball/cb3ba975942e1dabdfb656a7c2583dc96f4a8104",
-                "reference": "cb3ba975942e1dabdfb656a7c2583dc96f4a8104",
+                "url": "https://api.github.com/repos/seventhingsCompany/customer-api-php/zipball/119a9cfa21a375d26ebe316949188974ec11a029",
+                "reference": "119a9cfa21a375d26ebe316949188974ec11a029",
                 "shasum": ""
             },
             "require": {
@@ -575,9 +575,9 @@
             "description": "PHP SDK for the seventhings API",
             "support": {
                 "issues": "https://github.com/seventhingsCompany/customer-api-php/issues",
-                "source": "https://github.com/seventhingsCompany/customer-api-php/tree/v1.5.0"
+                "source": "https://github.com/seventhingsCompany/customer-api-php/tree/v1.6.0"
             },
-            "time": "2026-10-17T01:12:41+00:00"
+            "time": "2026-12-19T07:38:18+00:00"
         },
         {
             "name": "symfony/deprecation-contracts",

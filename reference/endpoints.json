@@ -1,11 +1,11 @@
 {
-  "source": "https://raw.githubusercontent.com/seventhingsCompany/customer-api-docs/86387c26a92a2a2203e6981b7e870c634307fec4/src/schemas/customer-api.json",
-  "revision": "86387c26a92a2a2203e6981b7e870c634307fec4",
-  "sha256": "f23d028c39f447fe07cd48fc49b64f838eeeebb1fb58865cf91dddbbc4e98e8b",
+  "source": "local OpenAPI file (api-description/customer-api.json); not yet in the docs repository",
+  "revision": null,
+  "sha256": "0989f593a601d23366fd17091399463db257b25c645149ab69ebf4245e3809c7",
   "info": {
-    "version": "v0.17906_61372ea43_20260630",
+    "version": "v0.21728_bddd33e23_20261210",
     "title": "seventhings customer API",
-    "description": "## Web API for seventhings instance, the fixed asset manager for successful companies.\nWith the seventhings asset tracking manager you digitize your internal process in no time\nand boost creativity and structure.\n## Client tasks\n### time management\nAll timestamps are delivered in UTC and displayed in Y-m-d H:i:s format.\nThe conversion to the local time zone is done on the client side.\n### translations\nAll textual content is also returned in a neutral form,\nso that translations are only done on the client side.\n",
+    "description": "## Web API for seventhings instance, the fixed asset manager for successful companies.\nWith the seventhings asset tracking manager you digitize your internal process in no time\nand boost creativity and structure.\n## Client tasks\n### time management\nAll timestamps are delivered in UTC. Fields declared as date-time carry the offset\nexplicitly (2022-04-01T12:00:00+00:00), every other timestamp is delivered as\n2022-04-01 12:00:00.\nThe conversion to the local time zone is done on the client side.\n### translations\nAll textual content is also returned in a neutral form,\nso that translations are only done on the client side.\n### versioning\nThe version is part of every path (/customer-api/v1/...). Within a version, changes\nare additive only: new routes, new optional parameters and new fields in a response\nmay appear with any release, so a client ignores fields it does not know.\nRemoving or renaming a route or a field, making a parameter mandatory or changing\nthe meaning of a value is a breaking change. Breaking changes are collected and\nreleased under the next version number.\n",
     "contact": {
       "url": "https://www.seventhings.com/",
       "email": "support@seventhings.com"
@@ -20,7 +20,7 @@
       "method": "GET",
       "path": "/customer-api/v1",
       "summary": "Ping the API",
-      "operationId": "",
+      "operationId": "pingApi",
       "tags": [
         "default"
       ]
@@ -65,7 +65,7 @@
       "method": "DELETE",
       "path": "/customer-api/v1/auth_token",
       "summary": "Revoke auth tokens",
-      "operationId": "",
+      "operationId": "deleteAuthTokens",
       "tags": [
         "auth"
       ]
@@ -74,9 +74,63 @@
       "method": "POST",
       "path": "/customer-api/v1/auth_token",
       "summary": "Obtain an access token",
-      "operationId": "",
+      "operationId": "postAuthToken",
       "tags": [
         "auth"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/customer-api/v1/catalog-item",
+      "summary": "Create a catalog item.",
+      "operationId": "createAssetTrackingCatalogItem",
+      "tags": [
+        "catalog items"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/customer-api/v1/catalog-item/{catalogItemUuid}",
+      "summary": "Delete a catalog item.",
+      "operationId": "deleteAssetTrackingCatalogItem",
+      "tags": [
+        "catalog items"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/customer-api/v1/catalog-item/{catalogItemUuid}",
+      "summary": "Get a catalog item.",
+      "operationId": "getAssetTrackingCatalogItem",
+      "tags": [
+        "catalog items"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/customer-api/v1/catalog-item/{catalogItemUuid}",
+      "summary": "Update a catalog item.",
+      "operationId": "putAssetTrackingCatalogItem",
+      "tags": [
+        "catalog items"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/customer-api/v1/catalog-items",
+      "summary": "Get all catalog items.",
+      "operationId": "getAssetTrackingCatalogItems",
+      "tags": [
+        "catalog items"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/customer-api/v1/categories",
+      "summary": "List the categories an object can have.",
+      "operationId": "getCategories",
+      "tags": [
+        "objects"
       ]
     },
     {
@@ -261,6 +315,15 @@
     },
     {
       "method": "GET",
+      "path": "/customer-api/v1/location/{locationUuid}/history",
+      "summary": "Get the history of a location.",
+      "operationId": "getAssetTrackingLocationHistory",
+      "tags": [
+        "locations"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/customer-api/v1/locations",
       "summary": "Get all locations.",
       "operationId": "getAssetTrackingLocations",
@@ -282,6 +345,15 @@
       "path": "/customer-api/v1/object",
       "summary": "Create a new object.",
       "operationId": "postAssetTrackingObject",
+      "tags": [
+        "objects"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/customer-api/v1/object/by-barcode/{barcode}",
+      "summary": "Get a single object by its scancode.",
+      "operationId": "getAssetTrackingObjectByBarcode",
       "tags": [
         "objects"
       ]
@@ -327,6 +399,69 @@
       "path": "/customer-api/v1/object/{objectUuid}/archive",
       "summary": "Archive a single object.",
       "operationId": "archiveAssetTrackingObject",
+      "tags": [
+        "objects"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/customer-api/v1/object/{objectUuid}/comments",
+      "summary": "Get the comments on an object.",
+      "operationId": "getAssetTrackingObjectComments",
+      "tags": [
+        "objects"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/customer-api/v1/object/{objectUuid}/comments",
+      "summary": "Write a comment on an object.",
+      "operationId": "postAssetTrackingObjectComment",
+      "tags": [
+        "objects"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/customer-api/v1/object/{objectUuid}/comments/{commentUuid}",
+      "summary": "Delete a comment on an object.",
+      "operationId": "deleteAssetTrackingObjectComment",
+      "tags": [
+        "objects"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/customer-api/v1/object/{objectUuid}/comments/{commentUuid}/resolution",
+      "summary": "Reopen a resolved comment.",
+      "operationId": "deleteAssetTrackingObjectCommentResolution",
+      "tags": [
+        "objects"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/customer-api/v1/object/{objectUuid}/comments/{commentUuid}/resolution",
+      "summary": "Mark a comment as resolved.",
+      "operationId": "putAssetTrackingObjectCommentResolution",
+      "tags": [
+        "objects"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/customer-api/v1/object/{objectUuid}/history",
+      "summary": "Get the history of an object.",
+      "operationId": "getAssetTrackingObjectHistory",
+      "tags": [
+        "objects"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/customer-api/v1/object/{objectUuid}/paged-history",
+      "summary": "Get one page of the history of an object.",
+      "operationId": "getAssetTrackingObjectPagedHistory",
       "tags": [
         "objects"
       ]
@@ -414,6 +549,15 @@
     },
     {
       "method": "GET",
+      "path": "/customer-api/v1/person/{personUuid}/history",
+      "summary": "Get the history of a person.",
+      "operationId": "getAssetTrackingPersonHistory",
+      "tags": [
+        "person"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/customer-api/v1/persons",
       "summary": "Get person list.",
       "operationId": "getPersonList",
@@ -477,11 +621,38 @@
     },
     {
       "method": "GET",
+      "path": "/customer-api/v1/rental-management/rental-case/{rentalCaseUuid}/history",
+      "summary": "Get the history of a Rental case",
+      "operationId": "getRentalCaseHistory",
+      "tags": [
+        "rental management"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/customer-api/v1/rental-management/rental-cases",
       "summary": "Get all Rental Cases",
       "operationId": "getRentalCases",
       "tags": [
         "rental management"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/customer-api/v1/report",
+      "summary": "Create a pdf document from a template.",
+      "operationId": "createReport",
+      "tags": [
+        "pdf-template"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/customer-api/v1/report-template",
+      "summary": "List the pdf templates.",
+      "operationId": "listReportTemplates",
+      "tags": [
+        "pdf-template"
       ]
     },
     {
@@ -522,6 +693,15 @@
     },
     {
       "method": "GET",
+      "path": "/customer-api/v1/room/{roomUuid}/history",
+      "summary": "Get the history of a room.",
+      "operationId": "getAssetTrackingRoomHistory",
+      "tags": [
+        "rooms"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/customer-api/v1/rooms",
       "summary": "Get all rooms.",
       "operationId": "getAssetTrackingRooms",
@@ -543,6 +723,15 @@
       "path": "/customer-api/v1/task-management/task",
       "summary": "Create a new Task",
       "operationId": "createTask",
+      "tags": [
+        "task management"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/customer-api/v1/task-management/task-list",
+      "summary": "Get a page of Tasks",
+      "operationId": "getTaskList",
       "tags": [
         "task management"
       ]
@@ -575,6 +764,15 @@
       ]
     },
     {
+      "method": "GET",
+      "path": "/customer-api/v1/task-management/task/{taskUuid}/history",
+      "summary": "Get the history of a Task",
+      "operationId": "getTaskHistory",
+      "tags": [
+        "task management"
+      ]
+    },
+    {
       "method": "PUT",
       "path": "/customer-api/v1/task-management/task/{taskUuid}/status",
       "summary": "Update a Task status",
@@ -590,6 +788,15 @@
       "operationId": "getTasks",
       "tags": [
         "task management"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/customer-api/v1/user-list",
+      "summary": "Get a page of users.",
+      "operationId": "getUserListWithFilters",
+      "tags": [
+        "user"
       ]
     },
     {
