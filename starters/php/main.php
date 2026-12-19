@@ -10,6 +10,8 @@ use Seventhings\Models\FileAttachment;
 use Seventhings\Models\FilterEntry;
 use Seventhings\Models\HistoryListOptions;
 use Seventhings\Models\ListOptions;
+use Seventhings\Models\ObjectCommentInput;
+use Seventhings\Models\PageOptions;
 
 const NOT_FOUND_EXIT = 3;
 
@@ -22,8 +24,9 @@ function output(mixed $value): void {
     echo json_encode($value, JSON_THROW_ON_ERROR) . PHP_EOL;
 }
 function main(string $action): void {
-    if (!in_array($action, ['hello', 'export', 'lookup', 'create', 'update', 'attach', 'history'], true)) {
-        throw new RuntimeException('Use hello, export, lookup, create, update, attach, or history');
+    $actions = ['hello', 'export', 'lookup', 'create', 'update', 'attach', 'history', 'categories', 'comments', 'comment', 'tasks'];
+    if (!in_array($action, $actions, true)) {
+        throw new RuntimeException('Use ' . implode(', ', array_slice($actions, 0, -1)) . ', or ' . end($actions));
     }
     $url = required('SEVENTHINGS_INSTANCE_URL');
     $token = getenv('SEVENTHINGS_TOKEN');
@@ -82,11 +85,35 @@ function main(string $action): void {
             break;
         case 'history':
             $uuid = required('SEVENTHINGS_OBJECT_UUID');
+            // Paged history has no total: keep going while the server reports hasMore.
             for ($page = 1; ; $page++) {
-                $result = $client->objects->history($uuid, new HistoryListOptions(page: $page, perPage: 100));
+                $result = $client->objects->pagedHistory($uuid, new HistoryListOptions(page: $page, perPage: 100));
                 foreach ($result->items as $item) { output($item); }
-                if ($result->page * $result->perPage >= $result->total || !$result->items) { break; }
+                if (!$result->hasMore || !$result->items) { break; }
             }
+            break;
+        case 'categories':
+            foreach (paged(fn (int $page) => $client->categories->list(new PageOptions(page: $page, perPage: 100))) as $item) { output($item); }
+            break;
+        case 'comments':
+            $uuid = required('SEVENTHINGS_OBJECT_UUID');
+            foreach (paged(fn (int $page) => $client->objects->listComments($uuid, new PageOptions(page: $page, perPage: 100))) as $item) { output($item); }
+            break;
+        case 'comment':
+            output(['uuid' => $client->objects->createComment(required('SEVENTHINGS_OBJECT_UUID'), new ObjectCommentInput(required('SEVENTHINGS_COMMENT_TEXT')))]);
+            break;
+        case 'tasks':
+            $tag = getenv('SEVENTHINGS_TASK_TAG');
+            $taskFilters = $tag ? [FilterEntry::in('tags', $tag)] : [];
+            foreach (paged(fn (int $page) => $client->tasks->listPaged(new ListOptions(page: $page, perPage: 100, filters: $taskFilters))) as $item) { output($item); }
+    }
+}
+/** Yield the items of a page/perPage/total endpoint until the reported total is reached. */
+function paged(callable $fetch): Generator {
+    for ($page = 1; ; $page++) {
+        $result = $fetch($page);
+        yield from $result->items;
+        if ($result->page * $result->perPage >= $result->total || !$result->items) { return; }
     }
 }
 try { main($argv[1] ?? 'hello'); }

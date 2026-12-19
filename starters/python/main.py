@@ -7,7 +7,15 @@ import sys
 from pathlib import Path
 
 from seventhings import APIError, Client
-from seventhings.models import FileAttachment, HistoryListOptions, ListOptions, like
+from seventhings.models import (
+    FileAttachment,
+    HistoryListOptions,
+    ListOptions,
+    ObjectCommentInput,
+    PageOptions,
+    in_,
+    like,
+)
 
 NOT_FOUND_EXIT = 3
 
@@ -81,20 +89,71 @@ def run(client, action):
             raise ValueError("Partial attachment result; inspect output before retrying")
     elif action == "history":
         uuid = required("SEVENTHINGS_OBJECT_UUID")
+        # Paged history has no total: keep going while the server reports has_more.
         page = 1
         while True:
-            result = client.objects.history(uuid, HistoryListOptions(page=page, per_page=100))
+            result = client.objects.paged_history(uuid, HistoryListOptions(page=page, per_page=100))
             for item in result.items:
                 output(item)
-            if result.page * result.per_page >= result.total or not result.items:
+            if not result.has_more or not result.items:
                 break
             page += 1
+    elif action == "categories":
+        for item in paged(
+            lambda page: client.categories.list(PageOptions(page=page, per_page=100))
+        ):
+            output(item)
+    elif action == "comments":
+        uuid = required("SEVENTHINGS_OBJECT_UUID")
+        for item in paged(
+            lambda page: client.objects.list_comments(uuid, PageOptions(page=page, per_page=100))
+        ):
+            output(item)
+    elif action == "comment":
+        uuid = required("SEVENTHINGS_OBJECT_UUID")
+        text = required("SEVENTHINGS_COMMENT_TEXT")
+        output({"uuid": client.objects.create_comment(uuid, ObjectCommentInput(text))})
+    elif action == "tasks":
+        tag = os.environ.get("SEVENTHINGS_TASK_TAG")
+
+        def fetch(page):
+            task_options = ListOptions(page=page, per_page=100)
+            return client.tasks.list_paged(
+                task_options.where(in_("tags", tag)) if tag else task_options
+            )
+
+        for item in paged(fetch):
+            output(item)
+
+
+def paged(fetch):
+    """Yield items of a page/per_page/total endpoint until the reported total is reached."""
+    page = 1
+    while True:
+        result = fetch(page)
+        yield from result.items
+        if result.page * result.per_page >= result.total or not result.items:
+            return
+        page += 1
 
 
 def main():
     action = sys.argv[1] if len(sys.argv) > 1 else "hello"
-    if action not in ("hello", "export", "lookup", "create", "update", "attach", "history"):
-        raise ValueError("Use hello, export, lookup, create, update, attach, or history")
+    actions = (
+        "hello",
+        "export",
+        "lookup",
+        "create",
+        "update",
+        "attach",
+        "history",
+        "categories",
+        "comments",
+        "comment",
+        "tasks",
+    )
+    if action not in actions:
+        raise ValueError(f"Use {', '.join(actions[:-1])}, or {actions[-1]}")
     url = required("SEVENTHINGS_INSTANCE_URL")
     token = os.environ.get("SEVENTHINGS_TOKEN")
     client = (

@@ -36,9 +36,9 @@ func run() error {
 		action = os.Args[1]
 	}
 	switch action {
-	case "hello", "export", "lookup", "create", "update", "attach", "history":
+	case "hello", "export", "lookup", "create", "update", "attach", "history", "categories", "comments", "comment", "tasks":
 	default:
-		return fmt.Errorf("use hello, export, lookup, create, update, attach, or history")
+		return fmt.Errorf("use hello, export, lookup, create, update, attach, history, categories, comments, comment, or tasks")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -150,8 +150,66 @@ func run() error {
 		}
 	case "history":
 		uuid := required("SEVENTHINGS_OBJECT_UUID")
+		// Paged history has no total: keep going while the server reports HasMore.
 		for page := 1; ; page++ {
-			result, err := c.ObjectHistory(ctx, uuid, &models.HistoryListOptions{Page: page, PerPage: 100})
+			result, err := c.ObjectPagedHistory(ctx, uuid, &models.HistoryListOptions{Page: page, PerPage: 100})
+			if err != nil {
+				return err
+			}
+			for _, item := range result.Items {
+				if err = output(item); err != nil {
+					return err
+				}
+			}
+			if !result.HasMore || len(result.Items) == 0 {
+				break
+			}
+		}
+	case "categories":
+		for page := 1; ; page++ {
+			result, err := c.CategoriesList(ctx, &models.PageOptions{Page: page, PerPage: 100})
+			if err != nil {
+				return err
+			}
+			for _, item := range result.Items {
+				if err = output(item); err != nil {
+					return err
+				}
+			}
+			if result.Page*result.PerPage >= result.Total || len(result.Items) == 0 {
+				break
+			}
+		}
+	case "comments":
+		uuid := required("SEVENTHINGS_OBJECT_UUID")
+		for page := 1; ; page++ {
+			result, err := c.ObjectCommentsList(ctx, uuid, &models.PageOptions{Page: page, PerPage: 100})
+			if err != nil {
+				return err
+			}
+			for _, item := range result.Items {
+				if err = output(item); err != nil {
+					return err
+				}
+			}
+			if result.Page*result.PerPage >= result.Total || len(result.Items) == 0 {
+				break
+			}
+		}
+	case "comment":
+		uuid := required("SEVENTHINGS_OBJECT_UUID")
+		commentUUID, err := c.ObjectCommentCreate(ctx, uuid, models.ObjectCommentInput{Text: required("SEVENTHINGS_COMMENT_TEXT")})
+		if err != nil {
+			return err
+		}
+		return output(map[string]any{"uuid": commentUUID})
+	case "tasks":
+		taskOpts := models.NewListOptions().WithPage(1).WithPerPage(100)
+		if tag := os.Getenv("SEVENTHINGS_TASK_TAG"); tag != "" {
+			taskOpts.Where(models.In("tags", tag))
+		}
+		for page := 1; ; page++ {
+			result, err := c.TaskListPaged(ctx, taskOpts.WithPage(page))
 			if err != nil {
 				return err
 			}
