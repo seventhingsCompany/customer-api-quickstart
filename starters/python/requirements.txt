@@ -32,9 +32,9 @@ idna==3.20 \
     # via
     #   anyio
     #   httpx
-seventhings-customer-api==1.5.0 \
-    --hash=sha256:4c97bc7643ec7b3fedee4318e5fdcbddb988838cfba3c9f238abf49e9baeaa05 \
-    --hash=sha256:d1a8a087e4be21986e518cc6f38cee0611e21516e5874c9bb8f785031068c32c
+seventhings-customer-api==1.6.0 \
+    --hash=sha256:2c1bf2ddad1f7da3992797fc4363cc76f51257dad9460b44ed6f445eaa4d9e48 \
+    --hash=sha256:9a771d1e849c70ee87f7479753144232dfa613916d8295b5d63058fbb23f6a3b
     # via -r requirements.in
 typing-extensions==4.16.0 ; python_full_version < '3.15' \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
